@@ -1,0 +1,199 @@
+export type ModuleId =
+  | 'dashboard'
+  | 'calendar'
+  | 'tasks'
+  | 'study'
+  | 'finance'
+  | 'habits'
+  | 'journal'
+  | 'goals'
+  | 'analytics'
+  | 'settings';
+
+export type EventCategory =
+  | 'School'
+  | 'Part-time Work'
+  | 'Study'
+  | 'Personal'
+  | 'Important Deadline';
+
+export type RecurrencePattern = 'none' | 'daily' | 'weekly' | 'monthly';
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  category: EventCategory;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  startTime?: string; // HH:mm
+  endTime?: string; // HH:mm
+  isAllDay: boolean;
+  recurrence: RecurrencePattern;
+  reminderMinutes: number | null;
+  color: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
+export type TaskStatus = 'inbox' | 'today' | 'upcoming' | 'completed';
+
+export interface Subtask {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+export interface TaskItem {
+  id: string;
+  title: string;
+  description?: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  category: string;
+  dueDate?: string; // YYYY-MM-DD
+  dueTime?: string; // HH:mm
+  linkedEventId?: string;
+  subtasks: Subtask[];
+  previousStatus?: Exclude<TaskStatus, 'completed'>;
+  completedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Subject {
+  id: string;
+  name: string;
+  color: string;
+  targetHours: number;
+  archived: boolean;
+  createdAt: string;
+}
+
+export interface StudySession {
+  id: string;
+  subjectId: string;
+  date: string; // YYYY-MM-DD
+  durationMinutes: number;
+  mode: 'timer' | 'pomodoro' | 'manual';
+  notes?: string;
+  createdAt: string;
+}
+
+export interface Habit {
+  id: string;
+  name: string;
+  category: string;
+  targetFrequency: 'daily' | 'weekdays' | 'weekly';
+  color: string;
+  archived: boolean;
+  createdAt: string;
+}
+
+export interface HabitLog {
+  id: string;
+  habitId: string;
+  date: string; // YYYY-MM-DD
+  completed: boolean;
+  createdAt: string;
+}
+
+export type TransactionType = 'income' | 'expense';
+
+export type ExpenseCategory =
+  | 'Food'
+  | 'Transportation'
+  | 'Rent'
+  | 'Education'
+  | 'Shopping'
+  | 'Entertainment'
+  | 'Salary'
+  | 'Part-time'
+  | 'Other';
+
+export interface Transaction {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  category: ExpenseCategory;
+  date: string; // YYYY-MM-DD
+  description: string;
+  createdAt: string;
+}
+
+export interface Budget {
+  id: string;
+  month: string; // YYYY-MM
+  category: ExpenseCategory;
+  limitAmount: number;
+  createdAt: string;
+}
+
+export interface JournalEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  content: string;
+  learned: string;
+  improve: string;
+  mood: 'great' | 'good' | 'neutral' | 'tired' | 'stressed';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Goal {
+  id: string;
+  title: string;
+  description?: string;
+  category: string;
+  targetDate?: string; // YYYY-MM-DD
+  progress: number; // 0 - 100
+  status: 'active' | 'completed' | 'paused';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Milestone {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  description?: string;
+  goalId?: string;
+  status: 'planning' | 'active' | 'on_hold' | 'completed';
+  targetDate?: string; // YYYY-MM-DD
+  progress: number; // 0 - 100
+  milestones: Milestone[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ThemeMode = 'dark' | 'light' | 'system';
+export type DateFormatMode =
+  | 'ja-JP'
+  | 'iso'
+  | 'en-US'
+  | 'dd/MM/yyyy'
+  | 'en-GB'
+  | 'ko-KR'
+  | 'th-TH';
+export type FirstDayOfWeek = 'monday' | 'sunday';
+export type CurrencyCode = 'JPY' | 'MMK' | 'KRW' | 'THB' | 'USD' | 'EUR';
+
+export interface AppSettings {
+  id: 'app-settings';
+  theme: ThemeMode;
+  language: 'en' | 'ja';
+  dateFormat: DateFormatMode;
+  firstDayOfWeek: FirstDayOfWeek;
+  currency: CurrencyCode;
+  timezone: string;
+  notificationsEnabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

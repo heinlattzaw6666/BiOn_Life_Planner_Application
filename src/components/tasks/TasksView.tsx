@@ -1,0 +1,408 @@
+import * as React from 'react';
+import { Calendar, Check, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { TaskDialog } from '@/src/components/shared/TaskDialog';
+import { Button } from '@/src/components/ui/Button';
+import { Card, CardContent } from '@/src/components/ui/Card';
+import { Dialog } from '@/src/components/ui/Dialog';
+import { Input, Select } from '@/src/components/ui/FormControls';
+import { db, deleteTask, toggleTaskCompletion } from '@/src/db/database';
+import { useLiveQuery } from '@/src/hooks/useLiveQuery';
+import { cn, formatShortDate, getTodayDateString } from '@/src/lib/utils';
+import { useAppStore } from '@/src/stores/useAppStore';
+import type { AppSettings, CalendarEvent, TaskItem, TaskPriority } from '@/src/types/models';
+
+interface TasksViewProps {
+  settings: AppSettings;
+}
+
+type QueueTab = 'today' | 'inbox' | 'upcoming' | 'completed' | 'all';
+type SortMode = 'priority' | 'dueDate' | 'newest';
+
+const PRIORITY_RANK: Record<TaskPriority, number> = {
+  urgent: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+};
+
+export function TasksView({ settings }: TasksViewProps) {
+  const today = getTodayDateString(settings.timezone);
+  const setActiveModule = useAppStore((s) => s.setActiveModule);
+
+  const [queueTab, setQueueTab] = React.useState<QueueTab>('today');
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [categoryFilter, setCategoryFilter] = React.useState('all');
+  const [priorityFilter, setPriorityFilter] = React.useState('all');
+  const [sortMode, setSortMode] = React.useState<SortMode>('priority');
+
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [editingTask, setEditingTask] = React.useState<TaskItem | null>(null);
+  const [deletingTask, setDeletingTask] = React.useState<TaskItem | null>(null);
+
+  const { data: tasks = [], isLoading } = useLiveQuery<TaskItem[]>(() => db.tasks.toArray(), []);
+  const { data: events = [] } = useLiveQuery<CalendarEvent[]>(() => db.events.toArray(), []);
+
+  const eventMap = React.useMemo(() => {
+    const map = new Map<string, CalendarEvent>();
+    for (const ev of events) {
+      map.set(ev.id, ev);
+    }
+    return map;
+  }, [events]);
+
+  const counts = React.useMemo(() => {
+    return {
+      today: tasks.filter(
+        (t) => t.status !== 'completed' && (t.status === 'today' || t.dueDate === today)
+      ).length,
+      inbox: tasks.filter((t) => t.status === 'inbox').length,
+      upcoming: tasks.filter(
+        (t) =>
+          t.status !== 'completed' &&
+          (t.status === 'upcoming' || (t.dueDate && t.dueDate > today))
+      ).length,
+      completed: tasks.filter((t) => t.status === 'completed').length,
+      all: tasks.length,
+    };
+  }, [tasks, today]);
+
+  const filteredTasks = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tasks
+      .filter((t) => {
+        if (queueTab === 'today') {
+          if (t.status === 'completed') return false;
+          if (t.status !== 'today' && t.dueDate !== today) return false;
+        } else if (queueTab === 'inbox') {
+          if (t.status !== 'inbox') return false;
+        } else if (queueTab === 'upcoming') {
+          if (t.status === 'completed') return false;
+          if (t.status !== 'upcoming' && !(t.dueDate && t.dueDate > today)) return false;
+        } else if (queueTab === 'completed') {
+          if (t.status !== 'completed') return false;
+        }
+
+        if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
+        if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
+
+        if (!q) return true;
+        return (
+          t.title.toLowerCase().includes(q) ||
+          (t.description ?? '').toLowerCase().includes(q) ||
+          t.category.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        if (a.status === 'completed' && b.status !== 'completed') return 1;
+        if (a.status !== 'completed' && b.status === 'completed') return -1;
+
+        if (sortMode === 'priority') {
+          const pDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+          if (pDiff !== 0) return pDiff;
+          return (a.dueDate ?? '9999-99-99').localeCompare(b.dueDate ?? '9999-99-99');
+        }
+        if (sortMode === 'dueDate') {
+          return (a.dueDate ?? '9999-99-99').localeCompare(b.dueDate ?? '9999-99-99');
+        }
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+  }, [tasks, queueTab, today, categoryFilter, priorityFilter, searchQuery, sortMode]);
+
+  const openNewTask = () => {
+    setEditingTask(null);
+    setDialogOpen(true);
+  };
+
+  const openEditTask = (task: TaskItem) => {
+    setEditingTask(task);
+    setDialogOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingTask) return;
+    await deleteTask(deletingTask.id);
+    setDeletingTask(null);
+  };
+
+  const defaultQueueForNew: TaskItem['status'] =
+    queueTab === 'inbox' ? 'inbox' : queueTab === 'upcoming' ? 'upcoming' : 'today';
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Task Manager
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Tasks with due dates automatically sync onto the Calendar table
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setActiveModule('calendar')}>
+            <Calendar className="h-3.5 w-3.5" />
+            <span>View Calendar</span>
+          </Button>
+          <Button variant="primary" size="sm" onClick={openNewTask}>
+            <Plus className="h-3.5 w-3.5" />
+            <span>New Task</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Queue Tabs */}
+      <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-[#12151c] border border-slate-200/80 dark:border-[#232836] w-fit max-w-full overflow-x-auto">
+        {(
+          [
+            { id: 'today', label: 'Today' },
+            { id: 'inbox', label: 'Inbox' },
+            { id: 'upcoming', label: 'Upcoming' },
+            { id: 'completed', label: 'Completed' },
+            { id: 'all', label: 'All' },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setQueueTab(tab.id)}
+            className={cn(
+              'min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap',
+              queueTab === tab.id
+                ? 'bg-white text-slate-900 shadow-xs dark:bg-[#1e2432] dark:text-slate-100'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+            )}
+          >
+            <span>{tab.label}</span>
+            <span className="font-mono-num text-[11px] text-slate-400">
+              {counts[tab.id]}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Filters & Sort */}
+      <Card>
+        <CardContent className="p-4 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="relative">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search tasks..."
+                aria-label="Search tasks"
+                className="pl-9"
+              />
+            </div>
+
+            <Select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Filter by category"
+            >
+              <option value="all">All Categories</option>
+              <option value="Personal">Personal</option>
+              <option value="School">School</option>
+              <option value="Study">Study</option>
+              <option value="Part-time Work">Part-time Work</option>
+              <option value="Errands">Errands</option>
+            </Select>
+
+            <Select
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
+              aria-label="Filter by priority"
+            >
+              <option value="all">All Priorities</option>
+              <option value="urgent">Urgent</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </Select>
+
+            <Select
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as SortMode)}
+              aria-label="Sort tasks"
+            >
+              <option value="priority">Sort: Priority</option>
+              <option value="dueDate">Sort: Due Date</option>
+              <option value="newest">Sort: Newest</option>
+            </Select>
+          </div>
+
+          {isLoading ? (
+            <div className="space-y-2.5 py-2">
+              <div className="h-14 rounded-xl bg-slate-100 dark:bg-[#181c26] animate-pulse" />
+              <div className="h-14 rounded-xl bg-slate-100 dark:bg-[#181c26] animate-pulse" />
+            </div>
+          ) : filteredTasks.length === 0 ? (
+            <div className="py-10 text-center">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                No tasks in this view.
+              </p>
+              <Button variant="secondary" size="sm" className="mt-3" onClick={openNewTask}>
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Task</span>
+              </Button>
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-200/70 dark:divide-[#232836]">
+              {filteredTasks.map((task) => {
+                const isDone = task.status === 'completed';
+                const linkedEv = task.linkedEventId ? eventMap.get(task.linkedEventId) : undefined;
+                const totalSubtasks = task.subtasks?.length ?? 0;
+                const completedSubtasks =
+                  task.subtasks?.filter((st) => st.completed).length ?? 0;
+                const isOverdue = !isDone && task.dueDate && task.dueDate < today;
+
+                return (
+                  <li
+                    key={task.id}
+                    className="py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => void toggleTaskCompletion(task.id)}
+                        aria-label={
+                          isDone
+                            ? `Mark "${task.title}" incomplete`
+                            : `Mark "${task.title}" complete`
+                        }
+                        className={cn(
+                          'mt-0.5 h-5 w-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer transition-colors',
+                          isDone
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-slate-300 hover:border-indigo-500 dark:border-slate-600'
+                        )}
+                      >
+                        {isDone ? <Check className="h-3.5 w-3.5" /> : null}
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditTask(task)}
+                          className="text-left w-full cursor-pointer group"
+                        >
+                          <p
+                            className={cn(
+                              'text-sm font-medium transition-colors',
+                              isDone
+                                ? 'line-through text-slate-400 dark:text-slate-500'
+                                : 'text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                            )}
+                          >
+                            {task.title}
+                          </p>
+                          {task.description ? (
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                              {task.description}
+                            </p>
+                          ) : null}
+                        </button>
+
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums flex flex-wrap items-center gap-x-1.5">
+                          <span>{task.category}</span>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={cn(
+                              task.priority === 'urgent'
+                                ? 'text-red-600 dark:text-red-400 font-medium'
+                                : task.priority === 'high'
+                                  ? 'text-amber-600 dark:text-amber-400 font-medium'
+                                  : ''
+                            )}
+                          >
+                            {task.priority} priority
+                          </span>
+                          {task.dueDate ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className={cn(isOverdue && 'text-red-600 dark:text-red-400')}>
+                                Due {formatShortDate(task.dueDate, settings.dateFormat)}
+                                {task.dueTime ? ` ${task.dueTime}` : ''}
+                                {isOverdue ? ' (Overdue)' : ''}
+                              </span>
+                            </>
+                          ) : null}
+                          {totalSubtasks > 0 ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                {completedSubtasks}/{totalSubtasks} subtasks
+                              </span>
+                            </>
+                          ) : null}
+                          {linkedEv ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <button
+                                type="button"
+                                onClick={() => setActiveModule('calendar')}
+                                className="text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                              >
+                                Event: {linkedEv.title}
+                              </button>
+                            </>
+                          ) : null}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditTask(task)}
+                        aria-label={`Edit ${task.title}`}
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-[#1b202b] dark:hover:text-slate-100 cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingTask(task)}
+                        aria-label={`Delete ${task.title}`}
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-500/10 dark:hover:text-red-400 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <TaskDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        defaultDate={today}
+        events={events}
+        editingTask={editingTask}
+        defaultStatus={defaultQueueForNew}
+      />
+
+      <Dialog
+        open={!!deletingTask}
+        onClose={() => setDeletingTask(null)}
+        title="Delete task?"
+        description={deletingTask ? `Remove "${deletingTask.title}" permanently?` : undefined}
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" onClick={() => setDeletingTask(null)}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={() => void handleConfirmDelete()}>
+            Delete
+          </Button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}

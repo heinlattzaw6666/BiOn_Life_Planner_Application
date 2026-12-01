@@ -1,0 +1,785 @@
+import Dexie, { type Table } from 'dexie';
+import type {
+  AppSettings,
+  Budget,
+  CalendarEvent,
+  Goal,
+  Habit,
+  HabitLog,
+  JournalEntry,
+  Project,
+  StudySession,
+  Subject,
+  TaskItem,
+  Transaction,
+} from '@/src/types/models';
+import { generateId } from '@/src/lib/utils';
+import {
+  backupPayloadSchema,
+  budgetInputSchema,
+  eventInputSchema,
+  goalInputSchema,
+  habitInputSchema,
+  journalEntryInputSchema,
+  projectInputSchema,
+  settingsPatchSchema,
+  studySessionInputSchema,
+  subjectInputSchema,
+  taskInputSchema,
+  transactionInputSchema,
+  type BackupPayload,
+  type BudgetInput,
+  type EventInput,
+  type GoalInput,
+  type HabitInput,
+  type JournalEntryInput,
+  type ProjectInput,
+  type SettingsPatch,
+  type StudySessionInput,
+  type SubjectInput,
+  type TaskInput,
+  type TransactionInput,
+} from '@/src/lib/validation';
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  id: 'app-settings',
+  theme: 'dark',
+  language: 'en',
+  dateFormat: 'ja-JP',
+  firstDayOfWeek: 'monday',
+  currency: 'JPY',
+  timezone: 'Asia/Tokyo',
+  notificationsEnabled: false,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+};
+
+export class MyLifeDatabase extends Dexie {
+  events!: Table<CalendarEvent, string>;
+  tasks!: Table<TaskItem, string>;
+  subjects!: Table<Subject, string>;
+  studySessions!: Table<StudySession, string>;
+  habits!: Table<Habit, string>;
+  habitLogs!: Table<HabitLog, string>;
+  transactions!: Table<Transaction, string>;
+  budgets!: Table<Budget, string>;
+  journalEntries!: Table<JournalEntry, string>;
+  goals!: Table<Goal, string>;
+  projects!: Table<Project, string>;
+  settings!: Table<AppSettings, string>;
+
+  constructor() {
+    super('MyLifeDB');
+
+    // Schema v1: All 12 local personal productivity tables
+    this.version(1).stores({
+      events: 'id, category, startDate, endDate, recurrence, createdAt',
+      tasks: 'id, status, priority, category, dueDate, linkedEventId, createdAt',
+      subjects: 'id, name, archived, createdAt',
+      studySessions: 'id, subjectId, date, mode, createdAt',
+      habits: 'id, category, targetFrequency, archived, createdAt',
+      habitLogs: 'id, habitId, date, completed, [habitId+date], createdAt',
+      transactions: 'id, type, category, date, createdAt',
+      budgets: 'id, month, category, [month+category], createdAt',
+      journalEntries: 'id, date, mood, createdAt',
+      goals: 'id, category, status, targetDate, createdAt',
+      projects: 'id, goalId, status, targetDate, createdAt',
+      settings: 'id',
+    });
+  }
+}
+
+export const db = new MyLifeDatabase();
+
+export async function initializeDatabase(): Promise<AppSettings> {
+  try {
+    return await db.transaction('rw', db.settings, async () => {
+      const existing = await db.settings.get('app-settings');
+      if (existing) {
+        return existing;
+      }
+      const now = new Date().toISOString();
+      const initial: AppSettings = {
+        ...DEFAULT_SETTINGS,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.settings.put(initial);
+      return initial;
+    });
+  } catch (error) {
+    console.error('Failed to initialize IndexedDB:', error);
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export async function updateAppSettings(patch: SettingsPatch): Promise<AppSettings> {
+  const validated = settingsPatchSchema.parse(patch);
+  return db.transaction('rw', db.settings, async () => {
+    const current = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+    const updated: AppSettings = {
+      ...current,
+      ...validated,
+      id: 'app-settings',
+      updatedAt: new Date().toISOString(),
+    };
+    await db.settings.put(updated);
+    return updated;
+  });
+}
+
+export async function createEvent(input: EventInput): Promise<CalendarEvent> {
+  const validated = eventInputSchema.parse(input);
+  const now = new Date().toISOString();
+  const record: CalendarEvent = {
+    id: generateId(),
+    title: validated.title,
+    category: validated.category,
+    startDate: validated.startDate,
+    endDate: validated.endDate,
+    startTime: validated.isAllDay ? undefined : validated.startTime,
+    endTime: validated.isAllDay ? undefined : validated.endTime,
+    isAllDay: validated.isAllDay,
+    recurrence: validated.recurrence,
+    reminderMinutes: validated.reminderMinutes,
+    color: validated.color,
+    notes: validated.notes,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.events.add(record);
+  return record;
+}
+
+export async function updateEvent(id: string, input: EventInput): Promise<CalendarEvent> {
+  const validated = eventInputSchema.parse(input);
+  return db.transaction('rw', db.events, async () => {
+    const existing = await db.events.get(id);
+    if (!existing) throw new Error('Event not found');
+    const updated: CalendarEvent = {
+      ...existing,
+      title: validated.title,
+      category: validated.category,
+      startDate: validated.startDate,
+      endDate: validated.endDate,
+      startTime: validated.isAllDay ? undefined : validated.startTime,
+      endTime: validated.isAllDay ? undefined : validated.endTime,
+      isAllDay: validated.isAllDay,
+      recurrence: validated.recurrence,
+      reminderMinutes: validated.reminderMinutes,
+      color: validated.color,
+      notes: validated.notes,
+      updatedAt: new Date().toISOString(),
+    };
+    await db.events.put(updated);
+    return updated;
+  });
+}
+
+export async function deleteEvent(id: string): Promise<void> {
+  await db.transaction('rw', [db.events, db.tasks], async () => {
+    await db.events.delete(id);
+    // Unlink any tasks referencing this deleted event without deleting the tasks
+    const linkedTasks = await db.tasks.where('linkedEventId').equals(id).toArray();
+    for (const task of linkedTasks) {
+      await db.tasks.update(task.id, { linkedEventId: undefined });
+    }
+  });
+}
+
+export async function createTask(input: TaskInput): Promise<TaskItem> {
+  const validated = taskInputSchema.parse(input);
+  const now = new Date().toISOString();
+  const record: TaskItem = {
+    id: generateId(),
+    title: validated.title,
+    description: validated.description,
+    status: validated.status,
+    priority: validated.priority,
+    category: validated.category,
+    dueDate: validated.dueDate || undefined,
+    dueTime: validated.dueTime || undefined,
+    linkedEventId: validated.linkedEventId || undefined,
+    subtasks: validated.subtasks ?? [],
+    completedAt: validated.status === 'completed' ? now : null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.tasks.add(record);
+  return record;
+}
+
+export async function updateTask(id: string, input: TaskInput): Promise<TaskItem> {
+  const validated = taskInputSchema.parse(input);
+  return db.transaction('rw', db.tasks, async () => {
+    const existing = await db.tasks.get(id);
+    if (!existing) throw new Error('Task not found');
+    const now = new Date().toISOString();
+    const isNowCompleted = validated.status === 'completed';
+    const nextPreviousStatus = isNowCompleted
+      ? existing.status !== 'completed'
+        ? existing.status
+        : existing.previousStatus
+      : undefined;
+    const updated: TaskItem = {
+      ...existing,
+      title: validated.title,
+      description: validated.description,
+      status: validated.status,
+      priority: validated.priority,
+      category: validated.category,
+      dueDate: validated.dueDate || undefined,
+      dueTime: validated.dueTime || undefined,
+      linkedEventId: validated.linkedEventId || undefined,
+      subtasks: validated.subtasks ?? existing.subtasks,
+      previousStatus: nextPreviousStatus,
+      completedAt: isNowCompleted ? existing.completedAt ?? now : null,
+      updatedAt: now,
+    };
+    await db.tasks.put(updated);
+    return updated;
+  });
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  await db.tasks.delete(id);
+}
+
+export async function toggleTaskCompletion(taskId: string): Promise<void> {
+  await db.transaction('rw', db.tasks, async () => {
+    const task = await db.tasks.get(taskId);
+    if (!task) return;
+    const isCompleted = task.status === 'completed';
+    const now = new Date().toISOString();
+    await db.tasks.update(taskId, {
+      status: isCompleted ? task.previousStatus ?? 'today' : 'completed',
+      previousStatus: isCompleted ? undefined : task.status !== 'completed' ? task.status : task.previousStatus,
+      completedAt: isCompleted ? null : now,
+      updatedAt: now,
+    });
+  });
+}
+
+export async function createTransaction(input: TransactionInput): Promise<Transaction> {
+  const validated = transactionInputSchema.parse(input);
+  const record: Transaction = {
+    id: generateId(),
+    type: validated.type,
+    amount: validated.amount,
+    category: validated.category,
+    date: validated.date,
+    description: validated.description,
+    createdAt: new Date().toISOString(),
+  };
+  await db.transactions.add(record);
+  return record;
+}
+
+export async function updateTransaction(
+  id: string,
+  input: TransactionInput
+): Promise<Transaction> {
+  const validated = transactionInputSchema.parse(input);
+  return db.transaction('rw', db.transactions, async () => {
+    const existing = await db.transactions.get(id);
+    if (!existing) {
+      throw new Error('Transaction not found');
+    }
+    const updated: Transaction = {
+      ...existing,
+      type: validated.type,
+      amount: validated.amount,
+      category: validated.category,
+      date: validated.date,
+      description: validated.description,
+    };
+    await db.transactions.put(updated);
+    return updated;
+  });
+}
+
+export async function deleteTransaction(id: string): Promise<void> {
+  await db.transactions.delete(id);
+}
+
+export async function upsertBudget(input: BudgetInput): Promise<Budget> {
+  const validated = budgetInputSchema.parse(input);
+  return db.transaction('rw', db.budgets, async () => {
+    const existing = await db.budgets
+      .where('[month+category]')
+      .equals([validated.month, validated.category])
+      .first();
+
+    if (existing) {
+      const updated: Budget = {
+        ...existing,
+        limitAmount: validated.limitAmount,
+      };
+      await db.budgets.put(updated);
+      return updated;
+    }
+
+    const record: Budget = {
+      id: generateId(),
+      month: validated.month,
+      category: validated.category,
+      limitAmount: validated.limitAmount,
+      createdAt: new Date().toISOString(),
+    };
+    await db.budgets.add(record);
+    return record;
+  });
+}
+
+export async function deleteBudget(id: string): Promise<void> {
+  await db.budgets.delete(id);
+}
+
+export async function saveJournalEntry(input: JournalEntryInput): Promise<JournalEntry> {
+  const validated = journalEntryInputSchema.parse(input);
+  const now = new Date().toISOString();
+
+  return db.transaction('rw', db.journalEntries, async () => {
+    if (validated.id) {
+      const existing = await db.journalEntries.get(validated.id);
+      if (existing) {
+        const updated: JournalEntry = {
+          ...existing,
+          date: validated.date,
+          title: validated.title,
+          content: validated.content,
+          learned: validated.learned ?? '',
+          improve: validated.improve ?? '',
+          mood: validated.mood,
+          updatedAt: now,
+        };
+        await db.journalEntries.put(updated);
+        return updated;
+      }
+    }
+
+    const record: JournalEntry = {
+      id: validated.id ?? generateId(),
+      date: validated.date,
+      title: validated.title,
+      content: validated.content,
+      learned: validated.learned ?? '',
+      improve: validated.improve ?? '',
+      mood: validated.mood,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.journalEntries.add(record);
+    return record;
+  });
+}
+
+export async function deleteJournalEntry(id: string): Promise<void> {
+  await db.journalEntries.delete(id);
+}
+
+export async function createSubject(input: SubjectInput): Promise<Subject> {
+  const validated = subjectInputSchema.parse(input);
+  const record: Subject = {
+    id: generateId(),
+    name: validated.name,
+    color: validated.color,
+    targetHours: validated.targetHours,
+    archived: false,
+    createdAt: new Date().toISOString(),
+  };
+  await db.subjects.add(record);
+  return record;
+}
+
+export async function updateSubject(id: string, input: SubjectInput): Promise<Subject> {
+  const validated = subjectInputSchema.parse(input);
+  return db.transaction('rw', db.subjects, async () => {
+    const existing = await db.subjects.get(id);
+    if (!existing) throw new Error('Subject not found');
+    const updated: Subject = {
+      ...existing,
+      name: validated.name,
+      color: validated.color,
+      targetHours: validated.targetHours,
+    };
+    await db.subjects.put(updated);
+    return updated;
+  });
+}
+
+export async function deleteSubject(id: string): Promise<void> {
+  await db.transaction('rw', [db.subjects, db.studySessions], async () => {
+    await db.subjects.delete(id);
+    await db.studySessions.where('subjectId').equals(id).delete();
+  });
+}
+
+export async function createStudySession(input: StudySessionInput): Promise<StudySession> {
+  const validated = studySessionInputSchema.parse(input);
+  const record: StudySession = {
+    id: generateId(),
+    subjectId: validated.subjectId,
+    date: validated.date,
+    durationMinutes: validated.durationMinutes,
+    mode: validated.mode,
+    notes: validated.notes,
+    createdAt: new Date().toISOString(),
+  };
+  await db.studySessions.add(record);
+  return record;
+}
+
+export async function deleteStudySession(id: string): Promise<void> {
+  await db.studySessions.delete(id);
+}
+
+export async function createHabit(input: HabitInput): Promise<Habit> {
+  const validated = habitInputSchema.parse(input);
+  const record: Habit = {
+    id: generateId(),
+    name: validated.name,
+    category: validated.category,
+    targetFrequency: validated.targetFrequency,
+    color: validated.color,
+    archived: false,
+    createdAt: new Date().toISOString(),
+  };
+  await db.habits.add(record);
+  return record;
+}
+
+export async function updateHabit(id: string, input: HabitInput): Promise<Habit> {
+  const validated = habitInputSchema.parse(input);
+  return db.transaction('rw', db.habits, async () => {
+    const existing = await db.habits.get(id);
+    if (!existing) throw new Error('Habit not found');
+    const updated: Habit = {
+      ...existing,
+      name: validated.name,
+      category: validated.category,
+      targetFrequency: validated.targetFrequency,
+      color: validated.color,
+    };
+    await db.habits.put(updated);
+    return updated;
+  });
+}
+
+export async function deleteHabit(id: string): Promise<void> {
+  await db.transaction('rw', [db.habits, db.habitLogs], async () => {
+    await db.habits.delete(id);
+    await db.habitLogs.where('habitId').equals(id).delete();
+  });
+}
+
+export async function toggleHabitLog(habitId: string, date: string): Promise<boolean> {
+  return db.transaction('rw', db.habitLogs, async () => {
+    const existing = await db.habitLogs
+      .where('[habitId+date]')
+      .equals([habitId, date])
+      .first();
+
+    if (existing) {
+      const nextCompleted = !existing.completed;
+      if (!nextCompleted) {
+        await db.habitLogs.delete(existing.id);
+        return false;
+      }
+      await db.habitLogs.update(existing.id, { completed: true });
+      return true;
+    }
+
+    const record: HabitLog = {
+      id: generateId(),
+      habitId,
+      date,
+      completed: true,
+      createdAt: new Date().toISOString(),
+    };
+    await db.habitLogs.add(record);
+    return true;
+  });
+}
+
+export async function createGoal(input: GoalInput): Promise<Goal> {
+  const validated = goalInputSchema.parse(input);
+  const now = new Date().toISOString();
+  const record: Goal = {
+    id: generateId(),
+    title: validated.title,
+    description: validated.description,
+    category: validated.category,
+    targetDate: validated.targetDate || undefined,
+    progress: validated.status === 'completed' ? 100 : Math.round(validated.progress),
+    status: validated.status,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.goals.add(record);
+  return record;
+}
+
+export async function updateGoal(id: string, input: GoalInput): Promise<Goal> {
+  const validated = goalInputSchema.parse(input);
+  return db.transaction('rw', db.goals, async () => {
+    const existing = await db.goals.get(id);
+    if (!existing) throw new Error('Goal not found');
+    const updated: Goal = {
+      ...existing,
+      title: validated.title,
+      description: validated.description,
+      category: validated.category,
+      targetDate: validated.targetDate || undefined,
+      progress: validated.status === 'completed' ? 100 : Math.round(validated.progress),
+      status: validated.status,
+      updatedAt: new Date().toISOString(),
+    };
+    await db.goals.put(updated);
+    return updated;
+  });
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  await db.transaction('rw', [db.goals, db.projects], async () => {
+    await db.goals.delete(id);
+    const linkedProjects = await db.projects.where('goalId').equals(id).toArray();
+    for (const proj of linkedProjects) {
+      await db.projects.update(proj.id, { goalId: undefined });
+    }
+  });
+}
+
+function computeProjectProgress(
+  milestones: Project['milestones'],
+  fallbackProgress: number,
+  status: Project['status']
+): number {
+  if (status === 'completed') return 100;
+  if (milestones.length > 0) {
+    const done = milestones.filter((m) => m.completed).length;
+    return Math.round((done / milestones.length) * 100);
+  }
+  return Math.round(fallbackProgress);
+}
+
+export async function createProject(input: ProjectInput): Promise<Project> {
+  const validated = projectInputSchema.parse(input);
+  const now = new Date().toISOString();
+  const rawMilestones = validated.milestones ?? [];
+  const milestones =
+    validated.status === 'completed'
+      ? rawMilestones.map((m) => ({ ...m, completed: true }))
+      : rawMilestones;
+  const record: Project = {
+    id: generateId(),
+    title: validated.title,
+    description: validated.description,
+    goalId: validated.goalId || undefined,
+    status: validated.status,
+    targetDate: validated.targetDate || undefined,
+    milestones,
+    progress: computeProjectProgress(milestones, validated.progress, validated.status),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.projects.add(record);
+  return record;
+}
+
+export async function updateProject(id: string, input: ProjectInput): Promise<Project> {
+  const validated = projectInputSchema.parse(input);
+  return db.transaction('rw', db.projects, async () => {
+    const existing = await db.projects.get(id);
+    if (!existing) throw new Error('Project not found');
+    const rawMilestones = validated.milestones ?? existing.milestones;
+    const milestones =
+      validated.status === 'completed'
+        ? rawMilestones.map((m) => ({ ...m, completed: true }))
+        : rawMilestones;
+    const updated: Project = {
+      ...existing,
+      title: validated.title,
+      description: validated.description,
+      goalId: validated.goalId || undefined,
+      status: validated.status,
+      targetDate: validated.targetDate || undefined,
+      milestones,
+      progress: computeProjectProgress(milestones, validated.progress, validated.status),
+      updatedAt: new Date().toISOString(),
+    };
+    await db.projects.put(updated);
+    return updated;
+  });
+}
+
+export async function toggleProjectMilestone(
+  projectId: string,
+  milestoneId: string
+): Promise<void> {
+  await db.transaction('rw', db.projects, async () => {
+    const project = await db.projects.get(projectId);
+    if (!project) return;
+    const milestones = project.milestones.map((m) =>
+      m.id === milestoneId ? { ...m, completed: !m.completed } : m
+    );
+    const allDone = milestones.length > 0 && milestones.every((m) => m.completed);
+    const nextStatus = allDone
+      ? 'completed'
+      : project.status === 'completed'
+        ? 'active'
+        : project.status;
+    await db.projects.update(projectId, {
+      milestones,
+      status: nextStatus,
+      progress: computeProjectProgress(milestones, project.progress, nextStatus),
+      updatedAt: new Date().toISOString(),
+    });
+  });
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await db.projects.delete(id);
+}
+
+export async function clearAllUserData(): Promise<void> {
+  await db.transaction(
+    'rw',
+    [
+      db.events,
+      db.tasks,
+      db.subjects,
+      db.studySessions,
+      db.habits,
+      db.habitLogs,
+      db.transactions,
+      db.budgets,
+      db.journalEntries,
+      db.goals,
+      db.projects,
+    ],
+    async () => {
+      await Promise.all([
+        db.events.clear(),
+        db.tasks.clear(),
+        db.subjects.clear(),
+        db.studySessions.clear(),
+        db.habits.clear(),
+        db.habitLogs.clear(),
+        db.transactions.clear(),
+        db.budgets.clear(),
+        db.journalEntries.clear(),
+        db.goals.clear(),
+        db.projects.clear(),
+      ]);
+    }
+  );
+}
+
+export async function exportAllData(): Promise<BackupPayload> {
+  const [
+    events,
+    tasks,
+    subjects,
+    studySessions,
+    habits,
+    habitLogs,
+    transactions,
+    budgets,
+    journalEntries,
+    goals,
+    projects,
+    settings,
+  ] = await Promise.all([
+    db.events.toArray(),
+    db.tasks.toArray(),
+    db.subjects.toArray(),
+    db.studySessions.toArray(),
+    db.habits.toArray(),
+    db.habitLogs.toArray(),
+    db.transactions.toArray(),
+    db.budgets.toArray(),
+    db.journalEntries.toArray(),
+    db.goals.toArray(),
+    db.projects.toArray(),
+    db.settings.get('app-settings'),
+  ]);
+
+  return {
+    format: 'mylife-backup',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: {
+      events,
+      tasks,
+      subjects,
+      studySessions,
+      habits,
+      habitLogs,
+      transactions,
+      budgets,
+      journalEntries,
+      goals,
+      projects,
+      settings: settings ?? null,
+    },
+  };
+}
+
+export async function restoreBackupData(
+  rawPayload: BackupPayload,
+  mode: 'replace' | 'merge' = 'replace'
+): Promise<void> {
+  const validated = backupPayloadSchema.parse(rawPayload);
+  const d = validated.data;
+
+  await db.transaction(
+    'rw',
+    [
+      db.events,
+      db.tasks,
+      db.subjects,
+      db.studySessions,
+      db.habits,
+      db.habitLogs,
+      db.transactions,
+      db.budgets,
+      db.journalEntries,
+      db.goals,
+      db.projects,
+      db.settings,
+    ],
+    async () => {
+      if (mode === 'replace') {
+        await Promise.all([
+          db.events.clear(),
+          db.tasks.clear(),
+          db.subjects.clear(),
+          db.studySessions.clear(),
+          db.habits.clear(),
+          db.habitLogs.clear(),
+          db.transactions.clear(),
+          db.budgets.clear(),
+          db.journalEntries.clear(),
+          db.goals.clear(),
+          db.projects.clear(),
+        ]);
+      }
+
+      await Promise.all([
+        d.events.length ? db.events.bulkPut(d.events) : Promise.resolve(),
+        d.tasks.length ? db.tasks.bulkPut(d.tasks) : Promise.resolve(),
+        d.subjects.length ? db.subjects.bulkPut(d.subjects) : Promise.resolve(),
+        d.studySessions.length ? db.studySessions.bulkPut(d.studySessions) : Promise.resolve(),
+        d.habits.length ? db.habits.bulkPut(d.habits) : Promise.resolve(),
+        d.habitLogs.length ? db.habitLogs.bulkPut(d.habitLogs) : Promise.resolve(),
+        d.transactions.length ? db.transactions.bulkPut(d.transactions) : Promise.resolve(),
+        d.budgets.length ? db.budgets.bulkPut(d.budgets) : Promise.resolve(),
+        d.journalEntries.length ? db.journalEntries.bulkPut(d.journalEntries) : Promise.resolve(),
+        d.goals.length ? db.goals.bulkPut(d.goals) : Promise.resolve(),
+        d.projects.length ? db.projects.bulkPut(d.projects) : Promise.resolve(),
+        d.settings ? db.settings.put(d.settings) : Promise.resolve(),
+      ]);
+    }
+  );
+}
