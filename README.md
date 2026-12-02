@@ -8,7 +8,7 @@ BiOn is an offline-first personal life management web app built with AI-assisted
 
 ## Live App
 
-> **Live URL:** `https://your-app-name.pages.dev` *(replace with your Cloudflare Pages URL)*
+> **Live URL:** [https://bion-mm.pages.dev/](https://bion-mm.pages.dev/)
 
 Copy and open the URL directly in your browser to start using BiOn right away on mobile or desktop.
 
