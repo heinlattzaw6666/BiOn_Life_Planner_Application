@@ -51,6 +51,15 @@
   .dark body {
     letter-spacing: 0.005em;
   }
+
+  input,
+  textarea,
+  select,
+  [contenteditable] {
+    user-select: text;
+    -webkit-user-select: text;
+    touch-action: manipulation;
+  }
 }
 
 @layer utilities {

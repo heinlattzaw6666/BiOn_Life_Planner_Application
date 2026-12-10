@@ -100,9 +100,11 @@ export function JournalView({ settings }: JournalViewProps) {
     setIsDirty(false);
     setErrorMessage(null);
     setSaveMessage(null);
-    window.setTimeout(() => {
-      textareaRef.current?.focus();
-    }, 0);
+    if (typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches) {
+      window.setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 0);
+    }
   };
 
   const loadEntryIntoEditor = (entry: JournalEntry) => {
@@ -231,6 +233,9 @@ export function JournalView({ settings }: JournalViewProps) {
             <div className="relative">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <Input
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.journal.searchPlaceholder}
@@ -333,7 +338,7 @@ export function JournalView({ settings }: JournalViewProps) {
                         setIsDirty(true);
                       }}
                       aria-label={t.study.date}
-                      className="min-h-[36px] text-xs"
+                      className="min-h-[44px] sm:min-h-[36px] text-base sm:text-xs"
                     />
                   </div>
 
@@ -345,7 +350,7 @@ export function JournalView({ settings }: JournalViewProps) {
                         setIsDirty(true);
                       }}
                       aria-label={t.journal.moodPrefix}
-                      className="min-h-[36px] text-xs"
+                      className="min-h-[44px] sm:min-h-[36px] text-base sm:text-xs"
                     >
                       {(['great', 'good', 'neutral', 'tired', 'stressed'] as const).map((m) => (
                         <option key={m} value={m}>
@@ -392,7 +397,7 @@ export function JournalView({ settings }: JournalViewProps) {
                 }}
                 placeholder={t.journal.bodyPlaceholder}
                 rows={16}
-                className="w-full min-h-[360px] md:min-h-[440px] rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-[15px] leading-7 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 dark:border-white/[0.08] dark:bg-[#0c0e12] dark:text-slate-100 dark:placeholder:text-slate-600 resize-y"
+                className="w-full min-h-[360px] md:min-h-[440px] rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-base sm:text-[15px] leading-7 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 dark:border-white/[0.08] dark:bg-[#0c0e12] dark:text-slate-100 dark:placeholder:text-slate-600 resize-y"
               />
             </div>
 

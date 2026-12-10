@@ -235,7 +235,7 @@ export function GoalsView({ settings }: GoalsViewProps) {
               value={goalStatusFilter}
               onChange={(e) => setGoalStatusFilter(e.target.value as 'all' | Goal['status'])}
               aria-label={t.goals.status}
-              className="w-28 min-h-[32px] text-xs"
+              className="w-32 sm:w-28 min-h-[40px] sm:min-h-[32px] text-base sm:text-xs"
             >
               <option value="all">{t.common.all}</option>
               <option value="active">{t.goalStatuses.active}</option>
@@ -336,7 +336,7 @@ export function GoalsView({ settings }: GoalsViewProps) {
                 setProjectStatusFilter(e.target.value as 'all' | Project['status'])
               }
               aria-label={t.goals.status}
-              className="w-32 min-h-[32px] text-xs"
+              className="w-36 sm:w-32 min-h-[40px] sm:min-h-[32px] text-base sm:text-xs"
             >
               <option value="all">{t.common.all}</option>
               <option value="planning">{t.projectStatuses.planning}</option>

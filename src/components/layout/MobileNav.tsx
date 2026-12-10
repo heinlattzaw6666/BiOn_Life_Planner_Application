@@ -56,7 +56,11 @@ export function MobileNav({ currentTheme, language = 'en' }: MobileNavProps) {
             onClick={() => setMobileMoreOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white dark:border-white/[0.09] dark:bg-[#111318] px-4 pt-2 pb-6 pb-safe shadow-2xl">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            className="relative z-10 w-full rounded-t-3xl border-t border-slate-200 bg-white dark:border-white/[0.09] dark:bg-[#111318] px-4 pt-2 pb-6 pb-safe shadow-2xl"
+          >
             <div className="mx-auto my-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-white/20" />
             <div className="flex items-center justify-between py-2 mb-2">
               <span className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">

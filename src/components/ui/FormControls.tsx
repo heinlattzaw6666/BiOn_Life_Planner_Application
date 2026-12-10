@@ -16,14 +16,26 @@ export function Label({
   );
 }
 
+function isCoarsePointerDevice(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
 const baseInputClasses =
-  'w-full min-h-[44px] md:min-h-[38px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/35 focus:border-blue-500 dark:border-white/[0.09] dark:bg-[#0c0e12] dark:text-slate-100 dark:placeholder:text-slate-500 transition-colors';
+  'w-full min-h-[44px] md:min-h-[38px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 touch-manipulation focus:outline-none focus:ring-2 focus:ring-blue-500/35 focus:border-blue-500 dark:border-white/[0.09] dark:bg-[#0c0e12] dark:text-slate-100 dark:placeholder:text-slate-500 transition-colors';
 
 export const Input = React.forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement>
->(({ className, ...props }, ref) => (
-  <input ref={ref} className={cn(baseInputClasses, className)} {...props} />
+>(({ className, autoFocus, ...props }, ref) => (
+  <input
+    ref={ref}
+    autoFocus={autoFocus && !isCoarsePointerDevice()}
+    className={cn(baseInputClasses, className)}
+    {...props}
+  />
 ));
 Input.displayName = 'Input';
 
@@ -40,9 +52,10 @@ Select.displayName = 'Select';
 export const Textarea = React.forwardRef<
   HTMLTextAreaElement,
   React.TextareaHTMLAttributes<HTMLTextAreaElement>
->(({ className, ...props }, ref) => (
+>(({ className, autoFocus, ...props }, ref) => (
   <textarea
     ref={ref}
+    autoFocus={autoFocus && !isCoarsePointerDevice()}
     className={cn(baseInputClasses, 'min-h-[84px] resize-y', className)}
     {...props}
   />

@@ -370,7 +370,7 @@ export function FinanceView({ settings }: FinanceViewProps) {
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value || currentMonth)}
             aria-label={t.finance.date}
-            className="w-40 min-h-[36px] text-xs font-mono-num"
+            className="w-44 sm:w-40 min-h-[44px] sm:min-h-[36px] text-base sm:text-xs font-mono-num"
           />
           <Button variant="outline" size="sm" onClick={() => openBudgetDialog()}>
             <Wallet className="h-3.5 w-3.5" />
@@ -575,6 +575,9 @@ export function FinanceView({ settings }: FinanceViewProps) {
               <div className="relative">
                 <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
+                  type="text"
+                  inputMode="search"
+                  enterKeyHint="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.finance.searchPlaceholder}
