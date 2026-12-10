@@ -230,7 +230,7 @@ export function EventDialog({
                 const val = e.target.value;
                 form.setValue('reminderMinutes', val === 'none' ? null : Number(val));
               }}
-              className="min-h-[44px] sm:min-h-[36px] text-base sm:text-xs"
+              className="min-h-[44px] text-base sm:text-xs"
             >
               <option value="none">{t.eventDialog.noReminder}</option>
               <option value="5">{t.eventDialog.min5}</option>

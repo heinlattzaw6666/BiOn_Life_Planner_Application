@@ -20,8 +20,6 @@ export function Dialog({
   children,
   maxWidthClassName = 'max-w-lg',
 }: DialogProps) {
-  const [isKeyboardOpen, setIsKeyboardOpen] = React.useState(false);
-
   React.useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -38,47 +36,11 @@ export function Dialog({
     };
   }, [open, onClose]);
 
-  React.useEffect(() => {
-    if (!open || typeof window === 'undefined') {
-      setIsKeyboardOpen(false);
-      return;
-    }
-
-    const vv = window.visualViewport;
-    if (!vv) return;
-
-    const updateKeyboardState = () => {
-      const isMobile = window.innerWidth < 640;
-      setIsKeyboardOpen(isMobile && vv.height < window.innerHeight - 120);
-    };
-
-    updateKeyboardState();
-    vv.addEventListener('resize', updateKeyboardState);
-    vv.addEventListener('scroll', updateKeyboardState);
-    return () => {
-      vv.removeEventListener('resize', updateKeyboardState);
-      vv.removeEventListener('scroll', updateKeyboardState);
-    };
-  }, [open]);
-
-  const handleBodyFocusCapture = (e: React.FocusEvent<HTMLDivElement>) => {
-    const target = e.target as HTMLElement | null;
-    if (!target) return;
-    const tag = target.tagName;
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return;
-    window.setTimeout(() => {
-      target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }, 120);
-  };
-
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
     <div
-      className={cn(
-        'fixed inset-0 z-[60] flex justify-center sm:items-center sm:p-4',
-        isKeyboardOpen ? 'items-start pt-2 px-2' : 'items-end'
-      )}
+      className="fixed inset-0 z-[60] flex items-start justify-center pt-4 px-3 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dialog-title"
@@ -92,14 +54,10 @@ export function Dialog({
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
         className={cn(
-          'relative z-10 w-full border border-slate-200/90 bg-white dark:border-white/[0.09] dark:bg-[#111318] shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden',
-          isKeyboardOpen ? 'rounded-2xl' : 'rounded-t-3xl sm:rounded-2xl',
+          'relative z-10 w-full rounded-2xl border border-slate-200/90 bg-white dark:border-white/[0.09] dark:bg-[#111318] shadow-2xl max-h-[85dvh] flex flex-col overflow-hidden',
           maxWidthClassName
         )}
       >
-        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
-          <div className="h-1 w-10 rounded-full bg-slate-300 dark:bg-white/20" />
-        </div>
         <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 dark:border-white/[0.07] px-5 py-4 shrink-0">
           <div className="min-w-0">
             <h2
@@ -121,13 +79,7 @@ export function Dialog({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div
-          onFocusCapture={handleBodyFocusCapture}
-          className={cn(
-            'flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-5 py-4',
-            isKeyboardOpen ? 'pb-48 sm:pb-4' : 'pb-safe'
-          )}
-        >
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-5 py-4 pb-6">
           {children}
         </div>
       </div>

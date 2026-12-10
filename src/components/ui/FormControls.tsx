@@ -24,7 +24,7 @@ function isCoarsePointerDevice(): boolean {
 }
 
 const baseInputClasses =
-  'w-full min-h-[44px] md:min-h-[38px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 touch-manipulation focus:outline-none focus:ring-2 focus:ring-blue-500/35 focus:border-blue-500 dark:border-white/[0.09] dark:bg-[#0c0e12] dark:text-slate-100 dark:placeholder:text-slate-500 transition-colors';
+  'w-full min-h-[44px] rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-base sm:text-sm leading-normal text-slate-900 caret-blue-500 placeholder:text-slate-400 touch-manipulation focus:outline-none focus:ring-2 focus:ring-blue-500/35 focus:border-blue-500 dark:border-white/[0.12] dark:bg-[#0c0e12] dark:text-slate-100 dark:placeholder:text-slate-500 transition-colors';
 
 export const Input = React.forwardRef<
   HTMLInputElement,

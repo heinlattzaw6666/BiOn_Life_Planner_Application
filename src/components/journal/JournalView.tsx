@@ -324,7 +324,7 @@ export function JournalView({ settings }: JournalViewProps) {
                 }}
                 placeholder={t.journal.titlePlaceholder}
                 aria-label={t.journal.titlePlaceholder}
-                className="w-full bg-transparent font-display text-xl md:text-2xl font-bold tracking-tight text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-600"
+                className="w-full min-h-[44px] bg-transparent font-display text-xl md:text-2xl font-bold leading-normal tracking-tight text-slate-900 caret-blue-500 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-600"
               />
 
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -338,7 +338,7 @@ export function JournalView({ settings }: JournalViewProps) {
                         setIsDirty(true);
                       }}
                       aria-label={t.study.date}
-                      className="min-h-[44px] sm:min-h-[36px] text-base sm:text-xs"
+                      className="min-h-[44px] text-base sm:text-xs"
                     />
                   </div>
 
@@ -350,7 +350,7 @@ export function JournalView({ settings }: JournalViewProps) {
                         setIsDirty(true);
                       }}
                       aria-label={t.journal.moodPrefix}
-                      className="min-h-[44px] sm:min-h-[36px] text-base sm:text-xs"
+                      className="min-h-[44px] text-base sm:text-xs"
                     >
                       {(['great', 'good', 'neutral', 'tired', 'stressed'] as const).map((m) => (
                         <option key={m} value={m}>
@@ -397,7 +397,7 @@ export function JournalView({ settings }: JournalViewProps) {
                 }}
                 placeholder={t.journal.bodyPlaceholder}
                 rows={16}
-                className="w-full min-h-[360px] md:min-h-[440px] rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-base sm:text-[15px] leading-7 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 dark:border-white/[0.08] dark:bg-[#0c0e12] dark:text-slate-100 dark:placeholder:text-slate-600 resize-y"
+                className="w-full min-h-[360px] md:min-h-[440px] rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-base sm:text-[15px] leading-7 text-slate-900 caret-blue-500 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 dark:border-white/[0.08] dark:bg-[#0c0e12] dark:text-slate-100 dark:placeholder:text-slate-600 resize-y"
               />
             </div>
 

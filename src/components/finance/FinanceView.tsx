@@ -370,7 +370,7 @@ export function FinanceView({ settings }: FinanceViewProps) {
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value || currentMonth)}
             aria-label={t.finance.date}
-            className="w-44 sm:w-40 min-h-[44px] sm:min-h-[36px] text-base sm:text-xs font-mono-num"
+            className="w-44 sm:w-40 min-h-[44px] text-base sm:text-xs font-mono-num"
           />
           <Button variant="outline" size="sm" onClick={() => openBudgetDialog()}>
             <Wallet className="h-3.5 w-3.5" />
