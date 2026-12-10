@@ -4,6 +4,10 @@ BiOn is an offline-first personal life management web app built with AI-assisted
 
 **No sign-up, no server database, and no tracking.** Just open the deployed URL and start using it immediately — all your data stays privately inside your own device's browser storage (`IndexedDB`).
 
+<p align="center">
+  <img width="1892" height="900" alt="BiOn Dashboard Preview" src="https://github.com/user-attachments/assets/c001d915-1ac3-4232-b713-7e820e13b198" />
+</p>
+
 ---
 
 ## Live App
@@ -59,10 +63,3 @@ Copy and open the URL directly in your browser to start using BiOn right away on
 ```bash
 npm install
 npm run dev
-```
-
-Build for production:
-
-```bash
-npm run build
-```
