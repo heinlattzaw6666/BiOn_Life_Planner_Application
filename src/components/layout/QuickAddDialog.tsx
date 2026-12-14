@@ -1,14 +1,15 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { CategorySelectField } from '@/src/components/shared/CategorySelectField';
 import { Button } from '@/src/components/ui/Button';
 import { Dialog } from '@/src/components/ui/Dialog';
 import { Input, Label, Select, Textarea } from '@/src/components/ui/FormControls';
 import { createEvent, createReminder, createTask, createTransaction } from '@/src/db/database';
-import { getTranslations, translateCategory } from '@/src/lib/i18n';
+import { getTranslations } from '@/src/lib/i18n';
 import {
   cn,
-  EVENT_CATEGORY_COLORS,
+  getEventCategoryColor,
   getTodayDateString,
   isZeroDecimalCurrency,
 } from '@/src/lib/utils';
@@ -23,7 +24,7 @@ import {
   type TransactionInput,
 } from '@/src/lib/validation';
 import { useAppStore, type QuickAddTab } from '@/src/stores/useAppStore';
-import type { AppSettings, EventCategory } from '@/src/types/models';
+import type { AppSettings } from '@/src/types/models';
 
 interface QuickAddDialogProps {
   settings: AppSettings;
@@ -36,7 +37,6 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
   const setQuickAddTab = useAppStore((s) => s.setQuickAddTab);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const t = getTranslations(settings.language);
-  const cat = (val: string) => translateCategory(settings.language, val);
 
   const tabs: Array<{ id: QuickAddTab; label: string }> = [
     { id: 'task', label: t.quickAdd.tabTask },
@@ -72,7 +72,7 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
       isAllDay: false,
       recurrence: 'none',
       reminderMinutes: 15,
-      color: EVENT_CATEGORY_COLORS.School,
+      color: getEventCategoryColor('School'),
       notes: '',
     },
   });
@@ -123,7 +123,7 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
         isAllDay: false,
         recurrence: 'none',
         reminderMinutes: 15,
-        color: EVENT_CATEGORY_COLORS.School,
+        color: getEventCategoryColor('School'),
         notes: '',
       });
       txForm.reset({
@@ -164,7 +164,7 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
       setSubmitError(null);
       await createEvent({
         ...values,
-        color: EVENT_CATEGORY_COLORS[values.category],
+        color: getEventCategoryColor(values.category),
       });
       closeQuickAdd();
     } catch (err) {
@@ -261,17 +261,17 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="quick-task-category">{t.quickAdd.category}</Label>
-              <Select id="quick-task-category" {...taskForm.register('category')}>
-                <option value="Personal">{cat('Personal')}</option>
-                <option value="School">{cat('School')}</option>
-                <option value="Study">{cat('Study')}</option>
-                <option value="Part-time Work">{cat('Part-time Work')}</option>
-                <option value="Errands">{cat('Errands')}</option>
-              </Select>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <CategorySelectField
+              id="quick-task-category"
+              label={t.quickAdd.category}
+              scope="task"
+              value={taskForm.watch('category')}
+              onChange={(nextCat) =>
+                taskForm.setValue('category', nextCat, { shouldDirty: true, shouldValidate: true })
+              }
+              language={settings.language}
+            />
             <div>
               <Label htmlFor="quick-task-date">{t.quickAdd.dueDate}</Label>
               <Input id="quick-task-date" type="date" {...taskForm.register('dueDate')} />
@@ -315,25 +315,18 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="quick-event-category">{t.quickAdd.category}</Label>
-              <Select
-                id="quick-event-category"
-                {...eventForm.register('category', {
-                  onChange: (e) => {
-                    const selected = e.target.value as EventCategory;
-                    eventForm.setValue('color', EVENT_CATEGORY_COLORS[selected]);
-                  },
-                })}
-              >
-                <option value="School">{cat('School')}</option>
-                <option value="Part-time Work">{cat('Part-time Work')}</option>
-                <option value="Study">{cat('Study')}</option>
-                <option value="Personal">{cat('Personal')}</option>
-                <option value="Important Deadline">{cat('Important Deadline')}</option>
-              </Select>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <CategorySelectField
+              id="quick-event-category"
+              label={t.quickAdd.category}
+              scope="event"
+              value={eventForm.watch('category')}
+              onChange={(nextCat) => {
+                eventForm.setValue('category', nextCat, { shouldDirty: true, shouldValidate: true });
+                eventForm.setValue('color', getEventCategoryColor(nextCat));
+              }}
+              language={settings.language}
+            />
             <div>
               <Label htmlFor="quick-event-recurrence">{t.quickAdd.recurrence}</Label>
               <Select id="quick-event-recurrence" {...eventForm.register('recurrence')}>
@@ -443,29 +436,17 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="quick-tx-category">{t.quickAdd.category}</Label>
-              <Select id="quick-tx-category" {...txForm.register('category')}>
-                {txType === 'income' ? (
-                  <>
-                    <option value="Part-time">{cat('Part-time')}</option>
-                    <option value="Salary">{cat('Salary')}</option>
-                    <option value="Other">{cat('Other')}</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="Food">{cat('Food')}</option>
-                    <option value="Transportation">{cat('Transportation')}</option>
-                    <option value="Rent">{cat('Rent')}</option>
-                    <option value="Education">{cat('Education')}</option>
-                    <option value="Shopping">{cat('Shopping')}</option>
-                    <option value="Entertainment">{cat('Entertainment')}</option>
-                    <option value="Other">{cat('Other')}</option>
-                  </>
-                )}
-              </Select>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <CategorySelectField
+              id="quick-tx-category"
+              label={t.quickAdd.category}
+              scope={txType === 'income' ? 'income' : 'expense'}
+              value={txForm.watch('category')}
+              onChange={(nextCat) =>
+                txForm.setValue('category', nextCat, { shouldDirty: true, shouldValidate: true })
+              }
+              language={settings.language}
+            />
             <div>
               <Label htmlFor="quick-tx-date">{t.quickAdd.date}</Label>
               <Input id="quick-tx-date" type="date" {...txForm.register('date')} />

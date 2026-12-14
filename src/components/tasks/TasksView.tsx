@@ -1,12 +1,13 @@
 import * as React from 'react';
-import { Calendar, Check, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Calendar, Check, Pencil, Pin, Plus, Search, Trash2 } from 'lucide-react';
 import { TaskDialog } from '@/src/components/shared/TaskDialog';
 import { Button } from '@/src/components/ui/Button';
 import { Card, CardContent } from '@/src/components/ui/Card';
 import { Dialog } from '@/src/components/ui/Dialog';
 import { Input, Select } from '@/src/components/ui/FormControls';
-import { db, deleteTask, toggleTaskCompletion } from '@/src/db/database';
+import { db, deleteTask, toggleTaskCompletion, toggleTaskPin } from '@/src/db/database';
 import { useLiveQuery } from '@/src/hooks/useLiveQuery';
+import { getMergedCategories } from '@/src/lib/categories';
 import { getTranslations, translateCategory } from '@/src/lib/i18n';
 import { cn, formatShortDate, getTodayDateString } from '@/src/lib/utils';
 import { useAppStore } from '@/src/stores/useAppStore';
@@ -44,6 +45,16 @@ export function TasksView({ settings }: TasksViewProps) {
 
   const { data: tasks = [], isLoading } = useLiveQuery<TaskItem[]>(() => db.tasks.toArray(), []);
   const { data: events = [] } = useLiveQuery<CalendarEvent[]>(() => db.events.toArray(), []);
+
+  const taskCategoryOptions = React.useMemo(
+    () =>
+      getMergedCategories(
+        'task',
+        settings.customCategories,
+        tasks.map((item) => item.category)
+      ),
+    [settings.customCategories, tasks]
+  );
 
   const eventMap = React.useMemo(() => {
     const map = new Map<string, CalendarEvent>();
@@ -98,6 +109,13 @@ export function TasksView({ settings }: TasksViewProps) {
       .sort((a, b) => {
         if (a.status === 'completed' && b.status !== 'completed') return 1;
         if (a.status !== 'completed' && b.status === 'completed') return -1;
+
+        const aPinned = Boolean(a.pinned);
+        const bPinned = Boolean(b.pinned);
+        if (aPinned !== bPinned) return aPinned ? -1 : 1;
+        if (aPinned && bPinned && (a.pinnedAt ?? '') !== (b.pinnedAt ?? '')) {
+          return (b.pinnedAt ?? '').localeCompare(a.pinnedAt ?? '');
+        }
 
         if (sortMode === 'priority') {
           const pDiff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
@@ -209,11 +227,11 @@ export function TasksView({ settings }: TasksViewProps) {
               aria-label={t.common.allCategories}
             >
               <option value="all">{t.common.allCategories}</option>
-              <option value="Personal">{cat('Personal')}</option>
-              <option value="School">{cat('School')}</option>
-              <option value="Study">{cat('Study')}</option>
-              <option value="Part-time Work">{cat('Part-time Work')}</option>
-              <option value="Errands">{cat('Errands')}</option>
+              {taskCategoryOptions.map((catName) => (
+                <option key={catName} value={catName}>
+                  {cat(catName)}
+                </option>
+              ))}
             </Select>
 
             <Select
@@ -272,7 +290,11 @@ export function TasksView({ settings }: TasksViewProps) {
                 return (
                   <li
                     key={task.id}
-                    className="py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3"
+                    className={cn(
+                      'py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3',
+                      task.pinned &&
+                        'border-l-2 border-l-amber-500 bg-amber-500/[0.06] dark:bg-amber-400/[0.07] rounded-xl px-2.5 my-1 first:pt-3 last:pb-3'
+                    )}
                   >
                     <div className="flex items-start gap-3 min-w-0 flex-1">
                       <button
@@ -307,6 +329,12 @@ export function TasksView({ settings }: TasksViewProps) {
                                 : 'text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400'
                             )}
                           >
+                            {task.pinned ? (
+                              <Pin
+                                className="inline-block h-3.5 w-3.5 mr-1.5 -mt-0.5 text-amber-500 dark:text-amber-400 fill-current"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                             {task.title}
                           </p>
                           {task.description ? (
@@ -366,6 +394,20 @@ export function TasksView({ settings }: TasksViewProps) {
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void toggleTaskPin(task.id)}
+                        aria-label={`${task.pinned ? t.common.unpin : t.common.pin} ${task.title}`}
+                        title={task.pinned ? t.common.unpin : t.common.pin}
+                        className={cn(
+                          'min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors',
+                          task.pinned
+                            ? 'bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-400'
+                            : 'text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/[0.06] dark:hover:text-slate-100'
+                        )}
+                      >
+                        <Pin className={cn('h-3.5 w-3.5', task.pinned && 'fill-current')} />
+                      </button>
                       <button
                         type="button"
                         onClick={() => openEditTask(task)}

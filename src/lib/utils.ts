@@ -207,10 +207,31 @@ export function formatCompactNumber(value: number): string {
   }).format(value);
 }
 
-export const EVENT_CATEGORY_COLORS: Record<EventCategory, string> = {
+export const EVENT_CATEGORY_COLORS: Record<string, string> = {
   School: '#3b82f6',
   'Part-time Work': '#10b981',
   Study: '#6366f1',
   Personal: '#8b5cf6',
   'Important Deadline': '#ef4444',
 };
+
+const CUSTOM_EVENT_COLOR_PALETTE = [
+  '#0ea5e9',
+  '#14b8a6',
+  '#f59e0b',
+  '#ec4899',
+  '#f97316',
+  '#06b6d4',
+  '#84cc16',
+  '#a855f7',
+] as const;
+
+export function getEventCategoryColor(category: EventCategory): string {
+  const preset = EVENT_CATEGORY_COLORS[category];
+  if (preset) return preset;
+  let hash = 0;
+  for (let i = 0; i < category.length; i++) {
+    hash = (hash * 31 + category.charCodeAt(i)) >>> 0;
+  }
+  return CUSTOM_EVENT_COLOR_PALETTE[hash % CUSTOM_EVENT_COLOR_PALETTE.length];
+}

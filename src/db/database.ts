@@ -3,6 +3,7 @@ import type {
   AppSettings,
   Budget,
   CalendarEvent,
+  CustomCategoryScope,
   CustomReminder,
   Goal,
   Habit,
@@ -14,6 +15,7 @@ import type {
   TaskItem,
   Transaction,
 } from '@/src/types/models';
+import { DEFAULT_CATEGORIES_BY_SCOPE } from '@/src/lib/categories';
 import { generateId } from '@/src/lib/utils';
 import {
   backupPayloadSchema,
@@ -139,14 +141,88 @@ export async function updateAppSettings(patch: SettingsPatch): Promise<AppSettin
   const validated = settingsPatchSchema.parse(patch);
   return db.transaction('rw', db.settings, async () => {
     const current = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+    const mergedCustomCategories = validated.customCategories
+      ? {
+          ...(current.customCategories ?? {}),
+          ...validated.customCategories,
+        }
+      : current.customCategories;
+
     const updated: AppSettings = {
       ...current,
       ...validated,
+      customCategories: mergedCustomCategories,
       id: 'app-settings',
       updatedAt: new Date().toISOString(),
     };
     await db.settings.put(updated);
     return updated;
+  });
+}
+
+export async function addCustomCategory(
+  scope: CustomCategoryScope,
+  rawName: string
+): Promise<string> {
+  const trimmed = rawName.trim();
+  if (!trimmed) {
+    throw new Error('Category name is required');
+  }
+  if (trimmed.length > 50) {
+    throw new Error('Category name is too long (max 50 characters)');
+  }
+
+  return db.transaction('rw', db.settings, async () => {
+    const current = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+    const defaults = DEFAULT_CATEGORIES_BY_SCOPE[scope];
+    const existingDefault = defaults.find((d) => d.toLowerCase() === trimmed.toLowerCase());
+    if (existingDefault) {
+      return existingDefault;
+    }
+
+    const currentScopeList = current.customCategories?.[scope] ?? [];
+    const existingCustom = currentScopeList.find(
+      (item) => item.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (existingCustom) {
+      return existingCustom;
+    }
+
+    const nextScopeList = [...currentScopeList, trimmed].slice(0, 50);
+    const updated: AppSettings = {
+      ...current,
+      customCategories: {
+        ...(current.customCategories ?? {}),
+        [scope]: nextScopeList,
+      },
+      id: 'app-settings',
+      updatedAt: new Date().toISOString(),
+    };
+    await db.settings.put(updated);
+    return trimmed;
+  });
+}
+
+export async function removeCustomCategory(
+  scope: CustomCategoryScope,
+  categoryName: string
+): Promise<void> {
+  await db.transaction('rw', db.settings, async () => {
+    const current = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+    const currentScopeList = current.customCategories?.[scope] ?? [];
+    const nextScopeList = currentScopeList.filter(
+      (item) => item.toLowerCase() !== categoryName.trim().toLowerCase()
+    );
+    const updated: AppSettings = {
+      ...current,
+      customCategories: {
+        ...(current.customCategories ?? {}),
+        [scope]: nextScopeList,
+      },
+      id: 'app-settings',
+      updatedAt: new Date().toISOString(),
+    };
+    await db.settings.put(updated);
   });
 }
 
@@ -315,6 +391,8 @@ export async function createTask(input: TaskInput): Promise<TaskItem> {
     dueTime: validated.dueTime || undefined,
     linkedEventId: validated.linkedEventId || undefined,
     subtasks: validated.subtasks ?? [],
+    pinned: validated.pinned ?? false,
+    pinnedAt: validated.pinned ? validated.pinnedAt ?? now : undefined,
     completedAt: validated.status === 'completed' ? now : null,
     createdAt: now,
     updatedAt: now,
@@ -335,6 +413,7 @@ export async function updateTask(id: string, input: TaskInput): Promise<TaskItem
         ? existing.status
         : existing.previousStatus
       : undefined;
+    const nextPinned = validated.pinned ?? existing.pinned ?? false;
     const updated: TaskItem = {
       ...existing,
       title: validated.title,
@@ -346,12 +425,29 @@ export async function updateTask(id: string, input: TaskInput): Promise<TaskItem
       dueTime: validated.dueTime || undefined,
       linkedEventId: validated.linkedEventId || undefined,
       subtasks: validated.subtasks ?? existing.subtasks,
+      pinned: nextPinned,
+      pinnedAt: nextPinned ? validated.pinnedAt ?? existing.pinnedAt ?? now : undefined,
       previousStatus: nextPreviousStatus,
       completedAt: isNowCompleted ? existing.completedAt ?? now : null,
       updatedAt: now,
     };
     await db.tasks.put(updated);
     return updated;
+  });
+}
+
+export async function toggleTaskPin(taskId: string): Promise<boolean> {
+  return db.transaction('rw', db.tasks, async () => {
+    const task = await db.tasks.get(taskId);
+    if (!task) return false;
+    const nextPinned = !task.pinned;
+    const now = new Date().toISOString();
+    await db.tasks.update(taskId, {
+      pinned: nextPinned,
+      pinnedAt: nextPinned ? now : undefined,
+      updatedAt: now,
+    });
+    return nextPinned;
   });
 }
 
@@ -457,6 +553,7 @@ export async function saveJournalEntry(input: JournalEntryInput): Promise<Journa
     if (validated.id) {
       const existing = await db.journalEntries.get(validated.id);
       if (existing) {
+        const nextPinned = validated.pinned ?? existing.pinned ?? false;
         const updated: JournalEntry = {
           ...existing,
           date: validated.date,
@@ -465,6 +562,8 @@ export async function saveJournalEntry(input: JournalEntryInput): Promise<Journa
           learned: validated.learned ?? '',
           improve: validated.improve ?? '',
           mood: validated.mood,
+          pinned: nextPinned,
+          pinnedAt: nextPinned ? validated.pinnedAt ?? existing.pinnedAt ?? now : undefined,
           updatedAt: now,
         };
         await db.journalEntries.put(updated);
@@ -472,6 +571,7 @@ export async function saveJournalEntry(input: JournalEntryInput): Promise<Journa
       }
     }
 
+    const nextPinned = validated.pinned ?? false;
     const record: JournalEntry = {
       id: validated.id ?? generateId(),
       date: validated.date,
@@ -480,11 +580,28 @@ export async function saveJournalEntry(input: JournalEntryInput): Promise<Journa
       learned: validated.learned ?? '',
       improve: validated.improve ?? '',
       mood: validated.mood,
+      pinned: nextPinned,
+      pinnedAt: nextPinned ? validated.pinnedAt ?? now : undefined,
       createdAt: now,
       updatedAt: now,
     };
     await db.journalEntries.add(record);
     return record;
+  });
+}
+
+export async function toggleJournalPin(id: string): Promise<boolean> {
+  return db.transaction('rw', db.journalEntries, async () => {
+    const entry = await db.journalEntries.get(id);
+    if (!entry) return false;
+    const nextPinned = !entry.pinned;
+    const now = new Date().toISOString();
+    await db.journalEntries.update(id, {
+      pinned: nextPinned,
+      pinnedAt: nextPinned ? now : undefined,
+      updatedAt: now,
+    });
+    return nextPinned;
   });
 }
 
@@ -619,6 +736,7 @@ export async function toggleHabitLog(habitId: string, date: string): Promise<boo
 export async function createGoal(input: GoalInput): Promise<Goal> {
   const validated = goalInputSchema.parse(input);
   const now = new Date().toISOString();
+  const nextPinned = validated.pinned ?? false;
   const record: Goal = {
     id: generateId(),
     title: validated.title,
@@ -627,6 +745,8 @@ export async function createGoal(input: GoalInput): Promise<Goal> {
     targetDate: validated.targetDate || undefined,
     progress: validated.status === 'completed' ? 100 : Math.round(validated.progress),
     status: validated.status,
+    pinned: nextPinned,
+    pinnedAt: nextPinned ? validated.pinnedAt ?? now : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -639,6 +759,8 @@ export async function updateGoal(id: string, input: GoalInput): Promise<Goal> {
   return db.transaction('rw', db.goals, async () => {
     const existing = await db.goals.get(id);
     if (!existing) throw new Error('Goal not found');
+    const now = new Date().toISOString();
+    const nextPinned = validated.pinned ?? existing.pinned ?? false;
     const updated: Goal = {
       ...existing,
       title: validated.title,
@@ -647,10 +769,27 @@ export async function updateGoal(id: string, input: GoalInput): Promise<Goal> {
       targetDate: validated.targetDate || undefined,
       progress: validated.status === 'completed' ? 100 : Math.round(validated.progress),
       status: validated.status,
-      updatedAt: new Date().toISOString(),
+      pinned: nextPinned,
+      pinnedAt: nextPinned ? validated.pinnedAt ?? existing.pinnedAt ?? now : undefined,
+      updatedAt: now,
     };
     await db.goals.put(updated);
     return updated;
+  });
+}
+
+export async function toggleGoalPin(id: string): Promise<boolean> {
+  return db.transaction('rw', db.goals, async () => {
+    const goal = await db.goals.get(id);
+    if (!goal) return false;
+    const nextPinned = !goal.pinned;
+    const now = new Date().toISOString();
+    await db.goals.update(id, {
+      pinned: nextPinned,
+      pinnedAt: nextPinned ? now : undefined,
+      updatedAt: now,
+    });
+    return nextPinned;
   });
 }
 
@@ -685,6 +824,7 @@ export async function createProject(input: ProjectInput): Promise<Project> {
     validated.status === 'completed'
       ? rawMilestones.map((m) => ({ ...m, completed: true }))
       : rawMilestones;
+  const nextPinned = validated.pinned ?? false;
   const record: Project = {
     id: generateId(),
     title: validated.title,
@@ -694,6 +834,8 @@ export async function createProject(input: ProjectInput): Promise<Project> {
     targetDate: validated.targetDate || undefined,
     milestones,
     progress: computeProjectProgress(milestones, validated.progress, validated.status),
+    pinned: nextPinned,
+    pinnedAt: nextPinned ? validated.pinnedAt ?? now : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -706,11 +848,13 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Pr
   return db.transaction('rw', db.projects, async () => {
     const existing = await db.projects.get(id);
     if (!existing) throw new Error('Project not found');
+    const now = new Date().toISOString();
     const rawMilestones = validated.milestones ?? existing.milestones;
     const milestones =
       validated.status === 'completed'
         ? rawMilestones.map((m) => ({ ...m, completed: true }))
         : rawMilestones;
+    const nextPinned = validated.pinned ?? existing.pinned ?? false;
     const updated: Project = {
       ...existing,
       title: validated.title,
@@ -720,10 +864,27 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Pr
       targetDate: validated.targetDate || undefined,
       milestones,
       progress: computeProjectProgress(milestones, validated.progress, validated.status),
-      updatedAt: new Date().toISOString(),
+      pinned: nextPinned,
+      pinnedAt: nextPinned ? validated.pinnedAt ?? existing.pinnedAt ?? now : undefined,
+      updatedAt: now,
     };
     await db.projects.put(updated);
     return updated;
+  });
+}
+
+export async function toggleProjectPin(id: string): Promise<boolean> {
+  return db.transaction('rw', db.projects, async () => {
+    const project = await db.projects.get(id);
+    if (!project) return false;
+    const nextPinned = !project.pinned;
+    const now = new Date().toISOString();
+    await db.projects.update(id, {
+      pinned: nextPinned,
+      pinnedAt: nextPinned ? now : undefined,
+      updatedAt: now,
+    });
+    return nextPinned;
   });
 }
 

@@ -36,6 +36,12 @@ export interface Translations {
     none: string;
     confirmDelete: string;
     keep: string;
+    pin: string;
+    unpin: string;
+    pinned: string;
+    addCustomCategoryOption: string;
+    customCategoryPlaceholder: string;
+    addCategoryBtn: string;
   };
   nav: {
     dashboard: { label: string; mobileLabel: string };
@@ -643,6 +649,16 @@ export interface Translations {
     holidayCountryEn: string;
     holidayCountryJa: string;
     holidayCountryMy: string;
+    customCategoriesTitle: string;
+    customCategoriesDesc: string;
+    customCategoryAddPlaceholder: string;
+    noCustomCategories: string;
+    scopeEvent: string;
+    scopeTask: string;
+    scopeExpense: string;
+    scopeIncome: string;
+    scopeHabit: string;
+    scopeGoal: string;
     storageCardTitle: string;
     storageDesc: string;
     statEvents: string;
@@ -733,6 +749,12 @@ const en: Translations = {
     none: 'None',
     confirmDelete: 'Confirm Delete',
     keep: 'Keep',
+    pin: 'Pin to top',
+    unpin: 'Unpin',
+    pinned: 'Pinned',
+    addCustomCategoryOption: '+ Add custom category...',
+    customCategoryPlaceholder: 'e.g. Tax, Medical, Club...',
+    addCategoryBtn: 'Add',
   },
   nav: {
     dashboard: { label: 'Dashboard', mobileLabel: 'Home' },
@@ -1343,6 +1365,17 @@ const en: Translations = {
     holidayCountryEn: 'English / US Holidays',
     holidayCountryJa: 'Japan Holidays',
     holidayCountryMy: 'Myanmar Holidays',
+    customCategoriesTitle: 'Custom Categories',
+    customCategoriesDesc:
+      'Add your own categories (e.g. Tax, Medical, Utilities, Club) for Events, Finance, Tasks, Habits, and Goals.',
+    customCategoryAddPlaceholder: 'New category name...',
+    noCustomCategories: 'No custom categories added yet.',
+    scopeEvent: 'Events',
+    scopeTask: 'Tasks',
+    scopeExpense: 'Expenses',
+    scopeIncome: 'Income',
+    scopeHabit: 'Habits',
+    scopeGoal: 'Goals',
     storageCardTitle: 'Local Storage & JSON Backup',
     storageDesc:
       "All personal records stay exclusively in your browser's local IndexedDB database with zero cloud sync. Export a backup to your device folder (On My iPhone / Downloads) anytime, optionally locked with a password.",
@@ -1439,6 +1472,12 @@ const my: Translations = {
     none: 'မရှိ',
     confirmDelete: 'ဖျက်ရန် အတည်ပြုမည်',
     keep: 'မဖျက်ပါ',
+    pin: 'အပေါ်ဆုံးတွင် Pin ထောက်မည်',
+    unpin: 'Pin ဖြုတ်မည်',
+    pinned: 'Pin ထောက်ထားသည်',
+    addCustomCategoryOption: '+ အမျိုးအစားအသစ် ထည့်မည်...',
+    customCategoryPlaceholder: 'ဥပမာ - အခွန် (Tax), ဆေးဖိုး...',
+    addCategoryBtn: 'ထည့်မည်',
   },
   nav: {
     dashboard: { label: 'ပင်မစာမျက်နှာ', mobileLabel: 'ပင်မ' },
@@ -2049,6 +2088,17 @@ const my: Translations = {
     holidayCountryEn: 'English / US ပိတ်ရက်များ',
     holidayCountryJa: 'ဂျပန် (Japan) ပိတ်ရက်များ',
     holidayCountryMy: 'မြန်မာ (Myanmar) ပိတ်ရက်များ',
+    customCategoriesTitle: 'ကိုယ်ပိုင် Categories များ (Custom Categories)',
+    customCategoriesDesc:
+      'Events, Finance (ဥပမာ - အခွန် Tax), Tasks, Habits နှင့် Goals များအတွက် ကိုယ်ပိုင် Category များကို ထည့်သွင်းစီမံနိုင်ပါသည်။',
+    customCategoryAddPlaceholder: 'Category အမည်အသစ်...',
+    noCustomCategories: 'ကိုယ်ပိုင် Category မထည့်ရသေးပါ။',
+    scopeEvent: 'အစီအစဉ် (Events)',
+    scopeTask: 'တာဝန် (Tasks)',
+    scopeExpense: 'အသုံးစရိတ် (Expense)',
+    scopeIncome: 'ဝင်ငွေ (Income)',
+    scopeHabit: 'အလေ့အကျင့် (Habits)',
+    scopeGoal: 'ရည်မှန်းချက် (Goals)',
     storageCardTitle: 'စက်တွင်းသိမ်းဆည်းမှုနှင့် JSON Backup',
     storageDesc:
       'ကိုယ်ရေးကိုယ်တာ မှတ်တမ်းအားလုံးသည် Cloud ပေါ်မတင်ဘဲ ဤစက်ထဲရှိ IndexedDB တွင်သာ ရှိပါသည်။ အချိန်မရွေး Backup ဖိုင်ထုတ်ယူသိမ်းဆည်းနိုင်ပြီး Password ဖြင့်လည်း Lock ချနိုင်ပါသည်။',
@@ -2143,6 +2193,12 @@ const ja: Translations = {
     none: 'なし',
     confirmDelete: '削除を確定',
     keep: '残す',
+    pin: '先頭にピン留め',
+    unpin: 'ピン留めを解除',
+    pinned: 'ピン留め中',
+    addCustomCategoryOption: '+ カスタムカテゴリを追加...',
+    customCategoryPlaceholder: '例: 税金, 医療費, サークル...',
+    addCategoryBtn: '追加',
   },
   nav: {
     dashboard: { label: 'ダッシュボード', mobileLabel: 'ホーム' },
@@ -2753,6 +2809,17 @@ const ja: Translations = {
     holidayCountryEn: 'English / 米国 (US) の祝日',
     holidayCountryJa: '日本 (Japan) の祝日',
     holidayCountryMy: 'ミャンマー (Myanmar) の祝日',
+    customCategoriesTitle: 'カスタムカテゴリ',
+    customCategoriesDesc:
+      '予定・収支（税金・医療費など）・タスク・習慣・目標に独自のカテゴリを追加・管理できます。',
+    customCategoryAddPlaceholder: '新しいカテゴリ名...',
+    noCustomCategories: 'カスタムカテゴリはまだありません。',
+    scopeEvent: '予定',
+    scopeTask: 'タスク',
+    scopeExpense: '支出',
+    scopeIncome: '収入',
+    scopeHabit: '習慣',
+    scopeGoal: '目標',
     storageCardTitle: 'ローカル保存と JSON バックアップ',
     storageDesc:
       'すべての個人データはお使いのブラウザ内の IndexedDB にのみ保存され、クラウドには送信されません。いつでもファイルに書き出せ、パスワードによる暗号化も可能です。',

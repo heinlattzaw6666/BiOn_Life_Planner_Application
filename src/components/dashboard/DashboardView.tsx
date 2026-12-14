@@ -8,6 +8,7 @@ import {
   Flame,
   Globe,
   GraduationCap,
+  Pin,
   Plus,
   Wallet,
 } from 'lucide-react';
@@ -180,6 +181,12 @@ export function DashboardView({ settings }: DashboardViewProps) {
     .sort((a, b) => {
       if (a.status === 'completed' && b.status !== 'completed') return 1;
       if (a.status !== 'completed' && b.status === 'completed') return -1;
+      const aPinned = Boolean(a.pinned);
+      const bPinned = Boolean(b.pinned);
+      if (aPinned !== bPinned) return aPinned ? -1 : 1;
+      if (aPinned && bPinned && (a.pinnedAt ?? '') !== (b.pinnedAt ?? '')) {
+        return (b.pinnedAt ?? '').localeCompare(a.pinnedAt ?? '');
+      }
       const priorityRank = { urgent: 0, high: 1, medium: 2, low: 3 };
       return priorityRank[a.priority] - priorityRank[b.priority];
     });
@@ -681,7 +688,12 @@ export function DashboardView({ settings }: DashboardViewProps) {
                     return (
                       <li
                         key={task.id}
-                        className="py-2 first:pt-0.5 last:pb-0.5"
+                        className={cn(
+                          'py-2 first:pt-0.5 last:pb-0.5',
+                          task.pinned &&
+                            !isDone &&
+                            'border-l-2 border-l-amber-500 bg-amber-500/[0.05] dark:bg-amber-400/[0.06] rounded-xl px-2 -mx-1 my-0.5 first:pt-2 last:pb-2'
+                        )}
                       >
                         <button
                           type="button"
@@ -708,6 +720,12 @@ export function DashboardView({ settings }: DashboardViewProps) {
                                   : 'text-slate-900 dark:text-slate-100'
                               )}
                             >
+                              {task.pinned ? (
+                                <Pin
+                                  className="inline-block h-3 w-3 mr-1 -mt-0.5 text-amber-500 dark:text-amber-400 fill-current shrink-0"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
                               {task.title}
                             </p>
                             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">

@@ -10,12 +10,14 @@ export type ModuleId =
   | 'analytics'
   | 'settings';
 
-export type EventCategory =
+export type BuiltInEventCategory =
   | 'School'
   | 'Part-time Work'
   | 'Study'
   | 'Personal'
   | 'Important Deadline';
+
+export type EventCategory = string;
 
 export type RecurrencePattern = 'none' | 'daily' | 'weekly' | 'monthly';
 
@@ -73,6 +75,8 @@ export interface TaskItem {
   dueTime?: string; // HH:mm
   linkedEventId?: string;
   subtasks: Subtask[];
+  pinned?: boolean;
+  pinnedAt?: string;
   previousStatus?: Exclude<TaskStatus, 'completed'>;
   completedAt?: string | null;
   createdAt: string;
@@ -118,7 +122,7 @@ export interface HabitLog {
 
 export type TransactionType = 'income' | 'expense';
 
-export type ExpenseCategory =
+export type BuiltInExpenseCategory =
   | 'Food'
   | 'Transportation'
   | 'Rent'
@@ -128,6 +132,8 @@ export type ExpenseCategory =
   | 'Salary'
   | 'Part-time'
   | 'Other';
+
+export type ExpenseCategory = string;
 
 export interface Transaction {
   id: string;
@@ -155,6 +161,8 @@ export interface JournalEntry {
   learned: string;
   improve: string;
   mood: 'great' | 'good' | 'neutral' | 'tired' | 'stressed';
+  pinned?: boolean;
+  pinnedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -167,6 +175,8 @@ export interface Goal {
   targetDate?: string; // YYYY-MM-DD
   progress: number; // 0 - 100
   status: 'active' | 'completed' | 'paused';
+  pinned?: boolean;
+  pinnedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -186,9 +196,21 @@ export interface Project {
   targetDate?: string; // YYYY-MM-DD
   progress: number; // 0 - 100
   milestones: Milestone[];
+  pinned?: boolean;
+  pinnedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
+
+export type CustomCategoryScope =
+  | 'event'
+  | 'task'
+  | 'expense'
+  | 'income'
+  | 'habit'
+  | 'goal';
+
+export type CustomCategoriesConfig = Partial<Record<CustomCategoryScope, string[]>>;
 
 export type AppLanguage = 'en' | 'my' | 'ja';
 export type HolidayCountry = 'en' | 'ja' | 'my';
@@ -214,6 +236,7 @@ export interface AppSettings {
   timezone: string;
   notificationsEnabled: boolean;
   holidayCalendars?: HolidayCountry[];
+  customCategories?: CustomCategoriesConfig;
   createdAt: string;
   updatedAt: string;
 }

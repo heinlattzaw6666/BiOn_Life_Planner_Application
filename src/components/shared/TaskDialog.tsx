@@ -2,11 +2,12 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { CategorySelectField } from '@/src/components/shared/CategorySelectField';
 import { Button } from '@/src/components/ui/Button';
 import { Dialog } from '@/src/components/ui/Dialog';
 import { Input, Label, Select, Textarea } from '@/src/components/ui/FormControls';
 import { createTask, deleteTask, updateTask } from '@/src/db/database';
-import { getTranslations, translateCategory } from '@/src/lib/i18n';
+import { getTranslations } from '@/src/lib/i18n';
 import { cn, generateId } from '@/src/lib/utils';
 import { taskInputSchema, type TaskInput } from '@/src/lib/validation';
 import type { AppLanguage, CalendarEvent, Subtask, TaskItem } from '@/src/types/models';
@@ -35,7 +36,6 @@ export function TaskDialog({
   const [subtasks, setSubtasks] = React.useState<Subtask[]>([]);
   const [newSubtaskTitle, setNewSubtaskTitle] = React.useState('');
   const t = getTranslations(language);
-  const cat = (val: string) => translateCategory(language, val);
 
   const form = useForm<TaskInput>({
     resolver: zodResolver(taskInputSchema),
@@ -177,17 +177,18 @@ export function TaskDialog({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="task-category">{t.taskDialog.category}</Label>
-            <Select id="task-category" {...form.register('category')}>
-              <option value="Personal">{cat('Personal')}</option>
-              <option value="School">{cat('School')}</option>
-              <option value="Study">{cat('Study')}</option>
-              <option value="Part-time Work">{cat('Part-time Work')}</option>
-              <option value="Errands">{cat('Errands')}</option>
-            </Select>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CategorySelectField
+            id="task-category"
+            label={t.taskDialog.category}
+            scope="task"
+            value={form.watch('category')}
+            onChange={(nextCat) =>
+              form.setValue('category', nextCat, { shouldDirty: true, shouldValidate: true })
+            }
+            language={language}
+            extraValues={editingTask ? [editingTask.category] : []}
+          />
           <div>
             <Label htmlFor="task-linked-event">{t.taskDialog.linkedEvent}</Label>
             <Select id="task-linked-event" {...form.register('linkedEventId')}>

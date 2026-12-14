@@ -9,17 +9,22 @@ import {
   Lock,
   Monitor,
   Moon,
+  Plus,
   Sun,
+  Tag,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { Button } from '@/src/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/ui/Card';
 import { Dialog } from '@/src/components/ui/Dialog';
 import { Input, Label, Select } from '@/src/components/ui/FormControls';
 import {
+  addCustomCategory,
   clearAllUserData,
   exportAllData,
+  removeCustomCategory,
   restoreBackupData,
   updateAppSettings,
 } from '@/src/db/database';
@@ -41,6 +46,7 @@ import type {
   AppLanguage,
   AppSettings,
   CurrencyCode,
+  CustomCategoryScope,
   DateFormatMode,
   FirstDayOfWeek,
   HolidayCountry,
@@ -97,6 +103,11 @@ export function SettingsView({ settings }: SettingsViewProps) {
   const [importError, setImportError] = React.useState<string | null>(null);
   const [isImporting, setIsImporting] = React.useState(false);
 
+  // Custom Categories Manager state
+  const [catScope, setCatScope] = React.useState<CustomCategoryScope>('expense');
+  const [newCategoryName, setNewCategoryName] = React.useState('');
+  const [categoryError, setCategoryError] = React.useState<string | null>(null);
+
   const statusTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
@@ -117,6 +128,20 @@ export function SettingsView({ settings }: SettingsViewProps) {
       setStatusMessage(null);
       statusTimerRef.current = null;
     }, duration);
+  };
+
+  const handleAddCustomCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCategoryError(null);
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    try {
+      await addCustomCategory(catScope, trimmed);
+      setNewCategoryName('');
+      showTempStatus(t.settings.savedStatus, 2500);
+    } catch (err) {
+      setCategoryError(err instanceof Error ? err.message : 'Failed to add category');
+    }
   };
 
   const handleUpdate = async (patch: Parameters<typeof updateAppSettings>[0]) => {
@@ -548,6 +573,91 @@ export function SettingsView({ settings }: SettingsViewProps) {
                 {formatCurrency(12500, settings.currency)}
               </span>
             </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Custom Categories Manager */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Tag className="h-4 w-4 text-slate-400" />
+            <CardTitle>{t.settings.customCategoriesTitle}</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {t.settings.customCategoriesDesc}
+          </p>
+
+          <form onSubmit={handleAddCustomCategory} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div className="sm:col-span-4">
+              <Select
+                aria-label={t.settings.customCategoriesTitle}
+                value={catScope}
+                onChange={(e) => {
+                  setCatScope(e.target.value as CustomCategoryScope);
+                  setCategoryError(null);
+                }}
+              >
+                <option value="expense">{t.settings.scopeExpense}</option>
+                <option value="income">{t.settings.scopeIncome}</option>
+                <option value="event">{t.settings.scopeEvent}</option>
+                <option value="task">{t.settings.scopeTask}</option>
+                <option value="habit">{t.settings.scopeHabit}</option>
+                <option value="goal">{t.settings.scopeGoal}</option>
+              </Select>
+            </div>
+            <div className="sm:col-span-6">
+              <Input
+                type="text"
+                value={newCategoryName}
+                onChange={(e) => {
+                  setNewCategoryName(e.target.value);
+                  if (categoryError) setCategoryError(null);
+                }}
+                placeholder={t.settings.customCategoryAddPlaceholder}
+                aria-label={t.settings.customCategoryAddPlaceholder}
+                maxLength={50}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Button type="submit" variant="primary" className="w-full min-h-[44px] sm:min-h-[40px]">
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t.common.add}</span>
+              </Button>
+            </div>
+          </form>
+
+          {categoryError ? (
+            <p className="text-xs text-red-500">{categoryError}</p>
+          ) : null}
+
+          <div className="pt-2 border-t border-slate-200/80 dark:border-white/[0.08]">
+            {(settings.customCategories?.[catScope] ?? []).length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t.settings.noCustomCategories}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {(settings.customCategories?.[catScope] ?? []).map((item) => (
+                  <div
+                    key={item}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:border-white/[0.1] dark:bg-white/[0.04] dark:text-slate-200"
+                  >
+                    <span>{item}</span>
+                    <button
+                      type="button"
+                      onClick={() => void removeCustomCategory(catScope, item)}
+                      aria-label={`${t.common.delete} ${item}`}
+                      className="p-0.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const eventInputSchema = z
   .object({
     title: z.string().trim().min(1, 'Title is required').max(120, 'Title is too long'),
-    category: z.enum(['School', 'Part-time Work', 'Study', 'Personal', 'Important Deadline']),
+    category: z.string().trim().min(1, 'Category is required').max(50, 'Category is too long'),
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid start date'),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid end date'),
     startTime: z.string().optional(),
@@ -46,25 +46,28 @@ export const taskInputSchema = z.object({
   dueTime: z.string().optional(),
   linkedEventId: z.string().optional(),
   subtasks: z.array(subtaskSchema).optional(),
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().optional(),
 });
 
 export const transactionInputSchema = z.object({
   type: z.enum(['income', 'expense']),
   amount: z.number().positive('Amount must be greater than 0').max(100000000),
-  category: z.enum([
-    'Food',
-    'Transportation',
-    'Rent',
-    'Education',
-    'Shopping',
-    'Entertainment',
-    'Salary',
-    'Part-time',
-    'Other',
-  ]),
+  category: z.string().trim().min(1, 'Category is required').max(50, 'Category is too long'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date'),
   description: z.string().trim().min(1, 'Description is required').max(140),
 });
+
+const customCategoriesSchema = z
+  .object({
+    event: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
+    task: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
+    expense: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
+    income: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
+    habit: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
+    goal: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
+  })
+  .optional();
 
 export const settingsPatchSchema = z.object({
   theme: z.enum(['dark', 'light', 'system']).optional(),
@@ -77,6 +80,7 @@ export const settingsPatchSchema = z.object({
   timezone: z.string().min(1).max(60).optional(),
   notificationsEnabled: z.boolean().optional(),
   holidayCalendars: z.array(z.enum(['en', 'ja', 'my'])).max(3).optional(),
+  customCategories: customCategoriesSchema,
 });
 
 export const journalEntryInputSchema = z.object({
@@ -87,21 +91,13 @@ export const journalEntryInputSchema = z.object({
   learned: z.string().max(20000).optional().default(''),
   improve: z.string().max(20000).optional().default(''),
   mood: z.enum(['great', 'good', 'neutral', 'tired', 'stressed']),
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().optional(),
 });
 
 export const budgetInputSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/, 'Invalid month format'),
-  category: z.enum([
-    'Food',
-    'Transportation',
-    'Rent',
-    'Education',
-    'Shopping',
-    'Entertainment',
-    'Salary',
-    'Part-time',
-    'Other',
-  ]),
+  category: z.string().trim().min(1, 'Category is required').max(50, 'Category is too long'),
   limitAmount: z.number().positive('Budget limit must be greater than 0').max(100000000),
 });
 
@@ -139,6 +135,8 @@ export const goalInputSchema = z.object({
   targetDate: z.string().optional(),
   progress: z.number().min(0).max(100),
   status: z.enum(['active', 'completed', 'paused']),
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().optional(),
 });
 
 export const projectInputSchema = z.object({
@@ -149,6 +147,8 @@ export const projectInputSchema = z.object({
   targetDate: z.string().optional(),
   progress: z.number().min(0).max(100),
   milestones: z.array(milestoneSchema).optional(),
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().optional(),
 });
 
 export type EventInput = z.infer<typeof eventInputSchema>;
@@ -167,7 +167,7 @@ export type ReminderInput = z.infer<typeof reminderInputSchema>;
 const backupEventSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(120),
-  category: z.enum(['School', 'Part-time Work', 'Study', 'Personal', 'Important Deadline']),
+  category: z.string().min(1).max(50),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   startTime: z.string().optional(),
@@ -209,6 +209,8 @@ const backupTaskSchema = z.object({
   dueTime: z.string().optional(),
   linkedEventId: z.string().optional(),
   subtasks: z.array(subtaskSchema),
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().optional(),
   previousStatus: z.enum(['inbox', 'today', 'upcoming']).optional(),
   completedAt: z.string().nullable().optional(),
   createdAt: z.string(),
@@ -256,17 +258,7 @@ const backupTransactionSchema = z.object({
   id: z.string().min(1),
   type: z.enum(['income', 'expense']),
   amount: z.number().nonnegative().max(100000000),
-  category: z.enum([
-    'Food',
-    'Transportation',
-    'Rent',
-    'Education',
-    'Shopping',
-    'Entertainment',
-    'Salary',
-    'Part-time',
-    'Other',
-  ]),
+  category: z.string().min(1).max(50),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   description: z.string().min(1).max(140),
   createdAt: z.string(),
@@ -275,17 +267,7 @@ const backupTransactionSchema = z.object({
 const backupBudgetSchema = z.object({
   id: z.string().min(1),
   month: z.string().regex(/^\d{4}-\d{2}$/),
-  category: z.enum([
-    'Food',
-    'Transportation',
-    'Rent',
-    'Education',
-    'Shopping',
-    'Entertainment',
-    'Salary',
-    'Part-time',
-    'Other',
-  ]),
+  category: z.string().min(1).max(50),
   limitAmount: z.number().positive().max(100000000),
   createdAt: z.string(),
 });
@@ -298,6 +280,8 @@ const backupJournalEntrySchema = z.object({
   learned: z.string().max(20000),
   improve: z.string().max(20000),
   mood: z.enum(['great', 'good', 'neutral', 'tired', 'stressed']),
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -310,6 +294,8 @@ const backupGoalSchema = z.object({
   targetDate: z.string().optional(),
   progress: z.number().min(0).max(100),
   status: z.enum(['active', 'completed', 'paused']),
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -323,6 +309,8 @@ const backupProjectSchema = z.object({
   targetDate: z.string().optional(),
   progress: z.number().min(0).max(100),
   milestones: z.array(milestoneSchema),
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -337,6 +325,7 @@ const backupSettingsSchema = z.object({
   timezone: z.string().min(1).max(60),
   notificationsEnabled: z.boolean(),
   holidayCalendars: z.array(z.enum(['en', 'ja', 'my'])).max(3).optional(),
+  customCategories: customCategoriesSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 });

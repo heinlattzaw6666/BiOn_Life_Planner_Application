@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { CategorySelectField } from '@/src/components/shared/CategorySelectField';
 import { Button } from '@/src/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/ui/Card';
 import { Dialog } from '@/src/components/ui/Dialog';
@@ -25,6 +26,7 @@ import {
   upsertBudget,
 } from '@/src/db/database';
 import { useLiveQuery } from '@/src/hooks/useLiveQuery';
+import { getMergedCategories } from '@/src/lib/categories';
 import { getTranslations, translateCategory } from '@/src/lib/i18n';
 import {
   cn,
@@ -51,18 +53,6 @@ import type {
 interface FinanceViewProps {
   settings: AppSettings;
 }
-
-const EXPENSE_CATEGORIES: ExpenseCategory[] = [
-  'Food',
-  'Transportation',
-  'Rent',
-  'Education',
-  'Shopping',
-  'Entertainment',
-  'Other',
-];
-
-const INCOME_CATEGORIES: ExpenseCategory[] = ['Part-time', 'Salary', 'Other'];
 
 interface FinanceTooltipProps {
   active?: boolean;
@@ -248,6 +238,28 @@ export function FinanceView({ settings }: FinanceViewProps) {
   });
 
   // Monthly aggregates
+  const allFilterCategories = React.useMemo(() => {
+    const expenseCats = getMergedCategories(
+      'expense',
+      settings.customCategories,
+      allTransactions.filter((tx) => tx.type === 'expense').map((tx) => tx.category)
+    );
+    const incomeCats = getMergedCategories(
+      'income',
+      settings.customCategories,
+      allTransactions.filter((tx) => tx.type === 'income').map((tx) => tx.category)
+    );
+    const seen = new Set<string>();
+    const combined: string[] = [];
+    for (const c of [...expenseCats, ...incomeCats]) {
+      const key = c.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(c);
+    }
+    return combined;
+  }, [settings.customCategories, allTransactions]);
+
   const monthTransactions = React.useMemo(
     () => allTransactions.filter((tx) => tx.date.startsWith(selectedMonth)),
     [allTransactions, selectedMonth]
@@ -592,7 +604,7 @@ export function FinanceView({ settings }: FinanceViewProps) {
                 aria-label={t.finance.category}
               >
                 <option value="all">{t.common.allCategories}</option>
-                {[...EXPENSE_CATEGORIES, 'Part-time', 'Salary'].map((cat) => (
+                {allFilterCategories.map((cat) => (
                   <option key={cat} value={cat}>
                     {translateCategory(settings.language, cat)}
                   </option>
@@ -832,19 +844,18 @@ export function FinanceView({ settings }: FinanceViewProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="fin-tx-category">{t.finance.category}</Label>
-              <Select id="fin-tx-category" {...txForm.register('category')}>
-                {(watchedTxType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map(
-                  (cat) => (
-                    <option key={cat} value={cat}>
-                      {translateCategory(settings.language, cat)}
-                    </option>
-                  )
-                )}
-              </Select>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <CategorySelectField
+              id="fin-tx-category"
+              label={t.finance.category}
+              scope={watchedTxType === 'income' ? 'income' : 'expense'}
+              value={txForm.watch('category')}
+              onChange={(nextCat) =>
+                txForm.setValue('category', nextCat, { shouldDirty: true, shouldValidate: true })
+              }
+              language={settings.language}
+              extraValues={editingTx ? [editingTx.category] : []}
+            />
 
             <div>
               <Label htmlFor="fin-tx-date">{t.finance.date}</Label>
@@ -892,16 +903,17 @@ export function FinanceView({ settings }: FinanceViewProps) {
             </div>
           ) : null}
 
-          <div>
-            <Label htmlFor="fin-budget-category">{t.finance.expenseCategory}</Label>
-            <Select id="fin-budget-category" {...budgetForm.register('category')}>
-              {EXPENSE_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {translateCategory(settings.language, cat)}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <CategorySelectField
+            id="fin-budget-category"
+            label={t.finance.expenseCategory}
+            scope="expense"
+            value={budgetForm.watch('category')}
+            onChange={(nextCat) =>
+              budgetForm.setValue('category', nextCat, { shouldDirty: true, shouldValidate: true })
+            }
+            language={settings.language}
+            extraValues={monthBudgets.map((b) => b.category)}
+          />
 
           <div>
             <Label htmlFor="fin-budget-limit">{t.finance.monthlyLimit} ({settings.currency})</Label>

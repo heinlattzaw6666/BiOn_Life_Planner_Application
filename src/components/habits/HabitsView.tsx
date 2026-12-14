@@ -2,6 +2,7 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Flame, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { CategorySelectField } from '@/src/components/shared/CategorySelectField';
 import { Button } from '@/src/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/ui/Card';
 import { Dialog } from '@/src/components/ui/Dialog';
@@ -422,19 +423,18 @@ export function HabitsView({ settings }: HabitsViewProps) {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="habit-category">{t.habits.category}</Label>
-              <Select id="habit-category" {...form.register('category')}>
-                {(['Health', 'Study', 'Productivity', 'Mindfulness', 'Personal'] as const).map(
-                  (cat) => (
-                    <option key={cat} value={cat}>
-                      {translateCategory(settings.language, cat)}
-                    </option>
-                  )
-                )}
-              </Select>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <CategorySelectField
+              id="habit-category"
+              label={t.habits.category}
+              scope="habit"
+              value={form.watch('category')}
+              onChange={(nextCat) =>
+                form.setValue('category', nextCat, { shouldDirty: true, shouldValidate: true })
+              }
+              language={settings.language}
+              extraValues={editingHabit ? [editingHabit.category] : []}
+            />
             <div>
               <Label htmlFor="habit-freq">{t.habits.frequency}</Label>
               <Select id="habit-freq" {...form.register('targetFrequency')}>

@@ -1,10 +1,10 @@
 import * as React from 'react';
-import { BookOpen, Check, Plus, Search, Trash2 } from 'lucide-react';
+import { BookOpen, Check, Pin, Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/src/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/ui/Card';
 import { Dialog } from '@/src/components/ui/Dialog';
 import { Input, Label, Select, Textarea } from '@/src/components/ui/FormControls';
-import { db, deleteJournalEntry, saveJournalEntry } from '@/src/db/database';
+import { db, deleteJournalEntry, saveJournalEntry, toggleJournalPin } from '@/src/db/database';
 import { useLiveQuery } from '@/src/hooks/useLiveQuery';
 import { getTranslations } from '@/src/lib/i18n';
 import { cn, formatShortDate, getTodayDateString } from '@/src/lib/utils';
@@ -43,6 +43,7 @@ export function JournalView({ settings }: JournalViewProps) {
   const [learned, setLearned] = React.useState('');
   const [improve, setImprove] = React.useState('');
   const [mood, setMood] = React.useState<MoodValue>('good');
+  const [pinned, setPinned] = React.useState(false);
 
   const [isDirty, setIsDirty] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
@@ -57,6 +58,12 @@ export function JournalView({ settings }: JournalViewProps) {
 
   const sortedEntries = React.useMemo(() => {
     return entries.slice().sort((a, b) => {
+      const aPinned = Boolean(a.pinned);
+      const bPinned = Boolean(b.pinned);
+      if (aPinned !== bPinned) return aPinned ? -1 : 1;
+      if (aPinned && bPinned && (a.pinnedAt ?? '') !== (b.pinnedAt ?? '')) {
+        return (b.pinnedAt ?? '').localeCompare(a.pinnedAt ?? '');
+      }
       if (a.date !== b.date) return b.date.localeCompare(a.date);
       return b.updatedAt.localeCompare(a.updatedAt);
     });
@@ -84,6 +91,7 @@ export function JournalView({ settings }: JournalViewProps) {
     setLearned(entry.learned);
     setImprove(entry.improve);
     setMood(entry.mood);
+    setPinned(Boolean(entry.pinned));
     setIsDirty(false);
     setErrorMessage(null);
     setSaveMessage(null);
@@ -97,6 +105,7 @@ export function JournalView({ settings }: JournalViewProps) {
     setLearned('');
     setImprove('');
     setMood('good');
+    setPinned(false);
     setIsDirty(false);
     setErrorMessage(null);
     setSaveMessage(null);
@@ -137,9 +146,11 @@ export function JournalView({ settings }: JournalViewProps) {
         learned,
         improve,
         mood,
+        pinned,
       });
       setSelectedId(saved.id);
       setTitle(saved.title);
+      setPinned(Boolean(saved.pinned));
       setIsDirty(false);
       setSaveMessage(t.journal.savedLocally);
       window.setTimeout(() => setSaveMessage(null), 2500);
@@ -150,7 +161,24 @@ export function JournalView({ settings }: JournalViewProps) {
     } finally {
       setIsSaving(false);
     }
-  }, [selectedId, date, title, content, learned, improve, mood, t.nav.journal.label, t.journal.savedLocally]);
+  }, [selectedId, date, title, content, learned, improve, mood, pinned, t.nav.journal.label, t.journal.savedLocally]);
+
+  const handleToggleEditorPin = async () => {
+    if (selectedId) {
+      const nextPinned = await toggleJournalPin(selectedId);
+      setPinned(nextPinned);
+    } else {
+      setPinned((prev) => !prev);
+      setIsDirty(true);
+    }
+  };
+
+  const handleToggleListPin = async (entry: JournalEntry) => {
+    const nextPinned = await toggleJournalPin(entry.id);
+    if (entry.id === selectedId) {
+      setPinned(nextPinned);
+    }
+  };
 
   const executePendingNavAction = () => {
     const action = pendingNavAction;
@@ -272,18 +300,31 @@ export function JournalView({ settings }: JournalViewProps) {
                 {filteredEntries.map((entry) => {
                   const active = entry.id === selectedId;
                   return (
-                    <li key={entry.id}>
+                    <li
+                      key={entry.id}
+                      className={cn(
+                        'flex items-start gap-1 rounded-xl my-0.5 transition-colors',
+                        active
+                          ? 'bg-blue-50 text-blue-950 dark:bg-blue-500/[0.12] dark:text-slate-100'
+                          : 'hover:bg-slate-50 dark:hover:bg-white/[0.05]',
+                        entry.pinned &&
+                          (active
+                            ? 'border-l-2 border-l-amber-500'
+                            : 'border-l-2 border-l-amber-500 bg-amber-500/[0.06] dark:bg-amber-400/[0.07]')
+                      )}
+                    >
                       <button
                         type="button"
                         onClick={() => loadEntryIntoEditor(entry)}
-                        className={cn(
-                          'w-full text-left py-3 px-2.5 rounded-xl my-0.5 transition-colors cursor-pointer',
-                          active
-                            ? 'bg-blue-50 text-blue-950 dark:bg-blue-500/[0.12] dark:text-slate-100'
-                            : 'hover:bg-slate-50 dark:hover:bg-white/[0.05]'
-                        )}
+                        className="flex-1 min-w-0 text-left py-3 pl-2.5 pr-1 cursor-pointer"
                       >
                         <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                          {entry.pinned ? (
+                            <Pin
+                              className="inline-block h-3.5 w-3.5 mr-1.5 -mt-0.5 text-amber-500 dark:text-amber-400 fill-current"
+                              aria-hidden="true"
+                            />
+                          ) : null}
                           {entry.title}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
@@ -295,6 +336,20 @@ export function JournalView({ settings }: JournalViewProps) {
                             {entry.content}
                           </p>
                         ) : null}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleListPin(entry)}
+                        aria-label={`${entry.pinned ? t.common.unpin : t.common.pin} ${entry.title}`}
+                        title={entry.pinned ? t.common.unpin : t.common.pin}
+                        className={cn(
+                          'mt-2 mr-1.5 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg shrink-0 cursor-pointer transition-colors',
+                          entry.pinned
+                            ? 'bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-400'
+                            : 'text-slate-400 hover:bg-slate-200/70 hover:text-slate-900 dark:hover:bg-white/[0.08] dark:hover:text-slate-100'
+                        )}
+                      >
+                        <Pin className={cn('h-3.5 w-3.5', entry.pinned && 'fill-current')} />
                       </button>
                     </li>
                   );
@@ -359,6 +414,22 @@ export function JournalView({ settings }: JournalViewProps) {
                       ))}
                     </Select>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleEditorPin()}
+                    aria-pressed={pinned}
+                    aria-label={pinned ? t.common.unpin : t.common.pin}
+                    className={cn(
+                      'min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors',
+                      pinned
+                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
+                        : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-slate-300 dark:hover:bg-white/[0.06]'
+                    )}
+                  >
+                    <Pin className={cn('h-3.5 w-3.5', pinned && 'fill-current')} />
+                    <span>{pinned ? t.common.pinned : t.common.pin}</span>
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums">

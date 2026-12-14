@@ -38,6 +38,7 @@ import {
   resolveHolidayCalendars,
   type GlobalHoliday,
 } from '@/src/lib/holidays';
+import { getMergedCategories } from '@/src/lib/categories';
 import { getTranslations, translateCategory } from '@/src/lib/i18n';
 import {
   buildEventIcs,
@@ -116,6 +117,16 @@ export function CalendarView({ settings }: CalendarViewProps) {
   const { data: events = [] } = useLiveQuery<CalendarEvent[]>(() => db.events.toArray(), []);
   const { data: tasks = [] } = useLiveQuery<TaskItem[]>(() => db.tasks.toArray(), []);
   const { data: reminders = [] } = useLiveQuery<CustomReminder[]>(() => db.reminders.toArray(), []);
+
+  const eventCategories = React.useMemo(
+    () =>
+      getMergedCategories(
+        'event',
+        settings.customCategories,
+        events.map((ev) => ev.category)
+      ),
+    [settings.customCategories, events]
+  );
 
   const filteredEvents = React.useMemo(() => {
     if (categoryFilter === 'all') return events;
@@ -454,11 +465,11 @@ export function CalendarView({ settings }: CalendarViewProps) {
                     className="w-full min-h-[36px] text-xs"
                   >
                     <option value="all">{t.common.allCategories}</option>
-                    <option value="School">{cat('School')}</option>
-                    <option value="Part-time Work">{cat('Part-time Work')}</option>
-                    <option value="Study">{cat('Study')}</option>
-                    <option value="Personal">{cat('Personal')}</option>
-                    <option value="Important Deadline">{cat('Important Deadline')}</option>
+                    {eventCategories.map((c) => (
+                      <option key={c} value={c}>
+                        {cat(c)}
+                      </option>
+                    ))}
                   </Select>
                 </div>
 

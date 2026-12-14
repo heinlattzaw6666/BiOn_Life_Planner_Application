@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, FolderKanban, Pencil, Plus, Target, Trash2, X } from 'lucide-react';
+import { Check, FolderKanban, Pencil, Pin, Plus, Target, Trash2, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { CategorySelectField } from '@/src/components/shared/CategorySelectField';
 import { Button } from '@/src/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/ui/Card';
 import { Dialog } from '@/src/components/ui/Dialog';
@@ -13,7 +14,9 @@ import {
   db,
   deleteGoal,
   deleteProject,
+  toggleGoalPin,
   toggleProjectMilestone,
+  toggleProjectPin,
   updateGoal,
   updateProject,
 } from '@/src/db/database';
@@ -192,12 +195,28 @@ export function GoalsView({ settings }: GoalsViewProps) {
   const filteredGoals = goals
     .filter((g) => goalStatusFilter === 'all' || g.status === goalStatusFilter)
     .slice()
-    .sort((a, b) => a.status.localeCompare(b.status));
+    .sort((a, b) => {
+      const aPinned = Boolean(a.pinned);
+      const bPinned = Boolean(b.pinned);
+      if (aPinned !== bPinned) return aPinned ? -1 : 1;
+      if (aPinned && bPinned && (a.pinnedAt ?? '') !== (b.pinnedAt ?? '')) {
+        return (b.pinnedAt ?? '').localeCompare(a.pinnedAt ?? '');
+      }
+      return a.status.localeCompare(b.status);
+    });
 
   const filteredProjects = projects
     .filter((p) => projectStatusFilter === 'all' || p.status === projectStatusFilter)
     .slice()
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .sort((a, b) => {
+      const aPinned = Boolean(a.pinned);
+      const bPinned = Boolean(b.pinned);
+      if (aPinned !== bPinned) return aPinned ? -1 : 1;
+      if (aPinned && bPinned && (a.pinnedAt ?? '') !== (b.pinnedAt ?? '')) {
+        return (b.pinnedAt ?? '').localeCompare(a.pinnedAt ?? '');
+      }
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
 
   return (
     <div className="space-y-6">
@@ -261,10 +280,23 @@ export function GoalsView({ settings }: GoalsViewProps) {
                 {filteredGoals.map((goal) => {
                   const linkedCount = projects.filter((p) => p.goalId === goal.id).length;
                   return (
-                    <li key={goal.id} className="py-3.5 first:pt-1 last:pb-1 space-y-2">
+                    <li
+                      key={goal.id}
+                      className={cn(
+                        'py-3.5 first:pt-1 last:pb-1 space-y-2',
+                        goal.pinned &&
+                          'border-l-2 border-l-amber-500 bg-amber-500/[0.06] dark:bg-amber-400/[0.07] rounded-xl px-2.5 -mx-1 my-1 first:pt-3 last:pb-3'
+                      )}
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
+                            {goal.pinned ? (
+                              <Pin
+                                className="inline-block h-3.5 w-3.5 mr-1.5 -mt-0.5 text-amber-500 dark:text-amber-400 fill-current"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                             {goal.title}
                           </p>
                           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -284,9 +316,23 @@ export function GoalsView({ settings }: GoalsViewProps) {
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
+                            onClick={() => void toggleGoalPin(goal.id)}
+                            aria-label={`${goal.pinned ? t.common.unpin : t.common.pin} ${goal.title}`}
+                            title={goal.pinned ? t.common.unpin : t.common.pin}
+                            className={cn(
+                              'min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors',
+                              goal.pinned
+                                ? 'bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-400'
+                                : 'text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/[0.06] dark:hover:text-slate-100'
+                            )}
+                          >
+                            <Pin className={cn('h-3.5 w-3.5', goal.pinned && 'fill-current')} />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEditGoal(goal)}
                             aria-label={`${t.common.edit} ${goal.title}`}
-                            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/[0.06] dark:hover:text-slate-100 cursor-pointer"
+                            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/[0.06] dark:hover:text-slate-100 cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -294,7 +340,7 @@ export function GoalsView({ settings }: GoalsViewProps) {
                             type="button"
                             onClick={() => setDeletingGoal(goal)}
                             aria-label={`${t.common.delete} ${goal.title}`}
-                            className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 cursor-pointer"
+                            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -365,10 +411,23 @@ export function GoalsView({ settings }: GoalsViewProps) {
                   const doneMilestones = proj.milestones.filter((m) => m.completed).length;
 
                   return (
-                    <li key={proj.id} className="py-4 first:pt-1 last:pb-1 space-y-3">
+                    <li
+                      key={proj.id}
+                      className={cn(
+                        'py-4 first:pt-1 last:pb-1 space-y-3',
+                        proj.pinned &&
+                          'border-l-2 border-l-amber-500 bg-amber-500/[0.06] dark:bg-amber-400/[0.07] rounded-xl px-2.5 -mx-1 my-1 first:pt-3 last:pb-3'
+                      )}
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
+                            {proj.pinned ? (
+                              <Pin
+                                className="inline-block h-3.5 w-3.5 mr-1.5 -mt-0.5 text-amber-500 dark:text-amber-400 fill-current"
+                                aria-hidden="true"
+                              />
+                            ) : null}
                             {proj.title}
                           </p>
                           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums break-words">
@@ -391,9 +450,23 @@ export function GoalsView({ settings }: GoalsViewProps) {
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
+                            onClick={() => void toggleProjectPin(proj.id)}
+                            aria-label={`${proj.pinned ? t.common.unpin : t.common.pin} ${proj.title}`}
+                            title={proj.pinned ? t.common.unpin : t.common.pin}
+                            className={cn(
+                              'min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors',
+                              proj.pinned
+                                ? 'bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-400'
+                                : 'text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/[0.06] dark:hover:text-slate-100'
+                            )}
+                          >
+                            <Pin className={cn('h-3.5 w-3.5', proj.pinned && 'fill-current')} />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEditProject(proj)}
                             aria-label={`${t.common.edit} ${proj.title}`}
-                            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/[0.06] dark:hover:text-slate-100 cursor-pointer"
+                            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/[0.06] dark:hover:text-slate-100 cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -401,7 +474,7 @@ export function GoalsView({ settings }: GoalsViewProps) {
                             type="button"
                             onClick={() => setDeletingProject(proj)}
                             aria-label={`${t.common.delete} ${proj.title}`}
-                            className="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 cursor-pointer"
+                            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 dark:hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -494,17 +567,18 @@ export function GoalsView({ settings }: GoalsViewProps) {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="goal-category">{t.goals.category}</Label>
-              <Select id="goal-category" {...goalForm.register('category')}>
-                {(['Career', 'Education', 'Finance', 'Health', 'Personal'] as const).map((cat) => (
-                  <option key={cat} value={cat}>
-                    {translateCategory(settings.language, cat)}
-                  </option>
-                ))}
-              </Select>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <CategorySelectField
+              id="goal-category"
+              label={t.goals.category}
+              scope="goal"
+              value={goalForm.watch('category')}
+              onChange={(val) =>
+                goalForm.setValue('category', val, { shouldDirty: true, shouldValidate: true })
+              }
+              language={settings.language}
+              extraValues={editingGoal ? [editingGoal.category] : []}
+            />
             <div>
               <Label htmlFor="goal-status">{t.goals.status}</Label>
               <Select id="goal-status" {...goalForm.register('status')}>

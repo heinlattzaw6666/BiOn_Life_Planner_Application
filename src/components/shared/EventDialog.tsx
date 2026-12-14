@@ -2,15 +2,16 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CalendarPlus, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { CategorySelectField } from '@/src/components/shared/CategorySelectField';
 import { Button } from '@/src/components/ui/Button';
 import { Dialog } from '@/src/components/ui/Dialog';
 import { Input, Label, Select, Textarea } from '@/src/components/ui/FormControls';
 import { createEvent, deleteEvent, updateEvent } from '@/src/db/database';
-import { getTranslations, translateCategory } from '@/src/lib/i18n';
+import { getTranslations } from '@/src/lib/i18n';
 import { buildEventIcs, downloadIcsFile, sanitizeIcsFilename } from '@/src/lib/icsExport';
-import { EVENT_CATEGORY_COLORS } from '@/src/lib/utils';
+import { getEventCategoryColor } from '@/src/lib/utils';
 import { eventInputSchema, type EventInput } from '@/src/lib/validation';
-import type { AppLanguage, CalendarEvent, EventCategory } from '@/src/types/models';
+import type { AppLanguage, CalendarEvent } from '@/src/types/models';
 
 interface EventDialogProps {
   open: boolean;
@@ -30,7 +31,6 @@ export function EventDialog({
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const t = getTranslations(language);
-  const cat = (val: string) => translateCategory(language, val);
 
   const form = useForm<EventInput>({
     resolver: zodResolver(eventInputSchema),
@@ -44,7 +44,7 @@ export function EventDialog({
       isAllDay: false,
       recurrence: 'none',
       reminderMinutes: 15,
-      color: EVENT_CATEGORY_COLORS.School,
+      color: getEventCategoryColor('School'),
       notes: '',
       reminderMessage: '',
     },
@@ -80,7 +80,7 @@ export function EventDialog({
         isAllDay: false,
         recurrence: 'none',
         reminderMinutes: 15,
-        color: EVENT_CATEGORY_COLORS.School,
+        color: getEventCategoryColor('School'),
         notes: '',
         reminderMessage: '',
       });
@@ -90,6 +90,7 @@ export function EventDialog({
 
   const isAllDay = form.watch('isAllDay');
   const reminderMinutes = form.watch('reminderMinutes');
+  const watchedCategory = form.watch('category');
 
   const handleExportEventIcs = () => {
     const vals = form.getValues();
@@ -104,7 +105,7 @@ export function EventDialog({
       isAllDay: vals.isAllDay,
       recurrence: vals.recurrence,
       reminderMinutes: vals.reminderMinutes,
-      color: EVENT_CATEGORY_COLORS[vals.category],
+      color: getEventCategoryColor(vals.category),
       notes: vals.notes,
       reminderMessage: vals.reminderMessage,
       createdAt: editingEvent?.createdAt ?? new Date().toISOString(),
@@ -121,7 +122,7 @@ export function EventDialog({
       setSubmitError(null);
       const payload: EventInput = {
         ...values,
-        color: EVENT_CATEGORY_COLORS[values.category],
+        color: getEventCategoryColor(values.category),
       };
       if (editingEvent) {
         await updateEvent(editingEvent.id, payload);
@@ -167,25 +168,19 @@ export function EventDialog({
           ) : null}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label htmlFor="ev-category">{t.eventDialog.category}</Label>
-            <Select
-              id="ev-category"
-              {...form.register('category', {
-                onChange: (e) => {
-                  const selected = e.target.value as EventCategory;
-                  form.setValue('color', EVENT_CATEGORY_COLORS[selected]);
-                },
-              })}
-            >
-              <option value="School">{cat('School')}</option>
-              <option value="Part-time Work">{cat('Part-time Work')}</option>
-              <option value="Study">{cat('Study')}</option>
-              <option value="Personal">{cat('Personal')}</option>
-              <option value="Important Deadline">{cat('Important Deadline')}</option>
-            </Select>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <CategorySelectField
+            id="ev-category"
+            label={t.eventDialog.category}
+            scope="event"
+            value={watchedCategory}
+            onChange={(nextCat) => {
+              form.setValue('category', nextCat, { shouldDirty: true, shouldValidate: true });
+              form.setValue('color', getEventCategoryColor(nextCat));
+            }}
+            language={language}
+            extraValues={editingEvent ? [editingEvent.category] : []}
+          />
 
           <div>
             <Label htmlFor="ev-recurrence">{t.eventDialog.recurrence}</Label>
