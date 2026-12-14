@@ -98,8 +98,56 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export const MORE_DRAWER_MODULES: NavItem[] = NAV_ITEMS.filter((item) =>
-  ['study', 'finance', 'habits', 'journal', 'goals', 'settings'].includes(item.id)
+export const DEFAULT_MOBILE_NAV_TABS: ModuleId[] = [
+  'dashboard',
+  'calendar',
+  'tasks',
+  'analytics',
+];
+
+export const NAV_ITEM_MAP: Record<ModuleId, NavItem> = NAV_ITEMS.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<ModuleId, NavItem>
 );
+
+export function resolveMobileNavTabs(tabs?: ModuleId[]): ModuleId[] {
+  const validIds = new Set<ModuleId>(NAV_ITEMS.map((item) => item.id));
+  const resolved: ModuleId[] = [];
+
+  if (Array.isArray(tabs)) {
+    for (const id of tabs) {
+      if (validIds.has(id) && !resolved.includes(id)) {
+        resolved.push(id);
+        if (resolved.length === 4) break;
+      }
+    }
+  }
+
+  for (const fallbackId of DEFAULT_MOBILE_NAV_TABS) {
+    if (resolved.length === 4) break;
+    if (!resolved.includes(fallbackId)) {
+      resolved.push(fallbackId);
+    }
+  }
+
+  for (const item of NAV_ITEMS) {
+    if (resolved.length === 4) break;
+    if (!resolved.includes(item.id)) {
+      resolved.push(item.id);
+    }
+  }
+
+  return resolved;
+}
+
+export function getMoreDrawerModules(primaryTabs: ModuleId[]): NavItem[] {
+  const pinnedSet = new Set(primaryTabs);
+  return NAV_ITEMS.filter((item) => !pinnedSet.has(item.id));
+}
+
+export const MORE_DRAWER_MODULES: NavItem[] = getMoreDrawerModules(DEFAULT_MOBILE_NAV_TABS);
 
 export const STUDY_ICON = BookOpen;

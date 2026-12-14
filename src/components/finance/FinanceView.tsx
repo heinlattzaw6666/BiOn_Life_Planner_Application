@@ -1,6 +1,16 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BarChart3, Pencil, Plus, Search, Trash2, Wallet } from 'lucide-react';
+import {
+  BarChart3,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Repeat,
+  Search,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import {
   Bar,
@@ -18,10 +28,14 @@ import { Dialog } from '@/src/components/ui/Dialog';
 import { Input, Label, Select } from '@/src/components/ui/FormControls';
 import { Progress } from '@/src/components/ui/Progress';
 import {
+  createRecurringTransaction,
   createTransaction,
   db,
   deleteBudget,
+  deleteRecurringTransaction,
   deleteTransaction,
+  toggleRecurringTransactionEnabled,
+  updateRecurringTransaction,
   updateTransaction,
   upsertBudget,
 } from '@/src/db/database';
@@ -39,14 +53,18 @@ import {
 } from '@/src/lib/utils';
 import {
   budgetInputSchema,
+  recurringTransactionInputSchema,
   transactionInputSchema,
   type BudgetInput,
+  type RecurringTransactionInput,
   type TransactionInput,
 } from '@/src/lib/validation';
 import type {
   AppSettings,
   Budget,
   ExpenseCategory,
+  RecurringTransaction,
+  RecurringTransactionFrequency,
   Transaction,
 } from '@/src/types/models';
 
@@ -134,10 +152,16 @@ export function FinanceView({ settings }: FinanceViewProps) {
   // Delete confirmation state
   const [deletingTx, setDeletingTx] = React.useState<Transaction | null>(null);
   const [deletingBudget, setDeletingBudget] = React.useState<Budget | null>(null);
+  const [deletingRecurring, setDeletingRecurring] = React.useState<RecurringTransaction | null>(null);
 
   // Budget modal state
   const [budgetDialogOpen, setBudgetDialogOpen] = React.useState(false);
   const [budgetError, setBudgetError] = React.useState<string | null>(null);
+
+  // Recurring Transaction modal state
+  const [recurringDialogOpen, setRecurringDialogOpen] = React.useState(false);
+  const [editingRecurring, setEditingRecurring] = React.useState<RecurringTransaction | null>(null);
+  const [recurringError, setRecurringError] = React.useState<string | null>(null);
 
   const { data: allTransactions = [], isLoading: txLoading } = useLiveQuery<Transaction[]>(
     () => db.transactions.toArray(),
@@ -146,6 +170,10 @@ export function FinanceView({ settings }: FinanceViewProps) {
   const { data: monthBudgets = [] } = useLiveQuery<Budget[]>(
     () => db.budgets.where('month').equals(selectedMonth).toArray(),
     [selectedMonth]
+  );
+  const { data: recurringRules = [] } = useLiveQuery<RecurringTransaction[]>(
+    () => db.recurringTransactions.toArray(),
+    []
   );
 
   const txForm = useForm<TransactionInput>({
@@ -168,7 +196,21 @@ export function FinanceView({ settings }: FinanceViewProps) {
     },
   });
 
+  const recurringForm = useForm<RecurringTransactionInput>({
+    resolver: zodResolver(recurringTransactionInputSchema),
+    defaultValues: {
+      type: 'expense',
+      amount: 10000,
+      category: 'Rent',
+      description: '',
+      frequency: 'monthly',
+      startDate: today,
+      enabled: true,
+    },
+  });
+
   const watchedTxType = txForm.watch('type');
+  const watchedRecurringType = recurringForm.watch('type');
 
   const openCreateTx = () => {
     setEditingTx(null);
@@ -207,6 +249,36 @@ export function FinanceView({ settings }: FinanceViewProps) {
     setBudgetDialogOpen(true);
   };
 
+  const openCreateRecurring = () => {
+    setEditingRecurring(null);
+    setRecurringError(null);
+    recurringForm.reset({
+      type: 'expense',
+      amount: 10000,
+      category: 'Rent',
+      description: '',
+      frequency: 'monthly',
+      startDate: today,
+      enabled: true,
+    });
+    setRecurringDialogOpen(true);
+  };
+
+  const openEditRecurring = (rule: RecurringTransaction) => {
+    setEditingRecurring(rule);
+    setRecurringError(null);
+    recurringForm.reset({
+      type: rule.type,
+      amount: rule.amount,
+      category: rule.category,
+      description: rule.description,
+      frequency: rule.frequency,
+      startDate: rule.startDate,
+      enabled: rule.enabled,
+    });
+    setRecurringDialogOpen(true);
+  };
+
   const handleSaveTx = txForm.handleSubmit(async (values) => {
     try {
       setTxError(null);
@@ -236,6 +308,26 @@ export function FinanceView({ settings }: FinanceViewProps) {
       setBudgetError(err instanceof Error ? err.message : 'Failed to save budget');
     }
   });
+
+  const handleSaveRecurring = recurringForm.handleSubmit(async (values) => {
+    try {
+      setRecurringError(null);
+      if (editingRecurring) {
+        await updateRecurringTransaction(editingRecurring.id, values, today);
+      } else {
+        await createRecurringTransaction(values, today);
+      }
+      setRecurringDialogOpen(false);
+    } catch (err) {
+      setRecurringError(err instanceof Error ? err.message : 'Failed to save recurring rule');
+    }
+  });
+
+  const handleConfirmDeleteRecurring = async () => {
+    if (!deletingRecurring) return;
+    await deleteRecurringTransaction(deletingRecurring.id);
+    setDeletingRecurring(null);
+  };
 
   // Monthly aggregates
   const allFilterCategories = React.useMemo(() => {
@@ -362,6 +454,29 @@ export function FinanceView({ settings }: FinanceViewProps) {
         .sort((a, b) => b.amount - a.amount),
     [expenseByCategory, settings.language]
   );
+
+  const sortedRecurringRules = React.useMemo(
+    () =>
+      [...recurringRules].sort((a, b) => {
+        if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+        if (a.nextDueDate !== b.nextDueDate) return a.nextDueDate.localeCompare(b.nextDueDate);
+        return b.createdAt.localeCompare(a.createdAt);
+      }),
+    [recurringRules]
+  );
+
+  const getFrequencyLabel = (freq: RecurringTransactionFrequency): string => {
+    switch (freq) {
+      case 'daily':
+        return t.finance.freqDaily;
+      case 'weekly':
+        return t.finance.freqWeekly;
+      case 'monthly':
+        return t.finance.freqMonthly;
+      case 'yearly':
+        return t.finance.freqYearly;
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -642,6 +757,7 @@ export function FinanceView({ settings }: FinanceViewProps) {
                         {translateCategory(settings.language, tx.category)} ·{' '}
                         {formatShortDate(tx.date, settings.dateFormat, settings.language)} ·{' '}
                         {tx.type === 'income' ? t.finance.tabIncome : t.finance.tabExpense}
+                        {tx.recurringRuleId ? ` · ${t.finance.autoLoggedLabel}` : ''}
                       </p>
                     </div>
 
@@ -791,6 +907,115 @@ export function FinanceView({ settings }: FinanceViewProps) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Recurring Income & Expenses */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Repeat className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <CardTitle>
+                  {t.finance.recurringTitle} ({sortedRecurringRules.length})
+                </CardTitle>
+              </div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {t.finance.recurringSubtitle}
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={openCreateRecurring}>
+              <Plus className="h-3.5 w-3.5" />
+              <span>{t.finance.addRecurring}</span>
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {sortedRecurringRules.length === 0 ? (
+            <div className="py-6 text-center space-y-3">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-lg mx-auto">
+                {t.finance.noRecurringYet}
+              </p>
+              <Button variant="secondary" size="sm" onClick={openCreateRecurring}>
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t.finance.addFirstRecurring}</span>
+              </Button>
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-200/70 dark:divide-white/[0.07]">
+              {sortedRecurringRules.map((rule) => (
+                <li
+                  key={rule.id}
+                  className={cn(
+                    'py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3',
+                    !rule.enabled && 'opacity-60'
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 break-words sm:truncate">
+                      {rule.description}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      {translateCategory(settings.language, rule.category)} ·{' '}
+                      {getFrequencyLabel(rule.frequency)} ·{' '}
+                      {t.finance.nextDuePrefix}{' '}
+                      {formatShortDate(rule.nextDueDate, settings.dateFormat, settings.language)} ·{' '}
+                      {rule.enabled ? t.finance.activeStatus : t.finance.pausedStatus}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
+                    <span
+                      className={cn(
+                        'font-mono-num text-sm font-semibold whitespace-nowrap mr-1',
+                        rule.type === 'income'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                      )}
+                    >
+                      {rule.type === 'income' ? '+' : '-'}
+                      {formatCurrency(rule.amount, settings.currency)}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => void toggleRecurringTransactionEnabled(rule.id, today)}
+                      aria-label={rule.enabled ? t.finance.pauseRule : t.finance.resumeRule}
+                      title={rule.enabled ? t.finance.pauseRule : t.finance.resumeRule}
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100 transition-colors cursor-pointer"
+                    >
+                      {rule.enabled ? (
+                        <Pause className="h-3.5 w-3.5" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditRecurring(rule)}
+                      aria-label={`${t.common.edit} ${rule.description}`}
+                      title={t.common.edit}
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeletingRecurring(rule)}
+                      aria-label={`${t.common.delete} ${rule.description}`}
+                      title={t.common.delete}
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-500/10 dark:hover:text-red-400 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Add / Edit Transaction Dialog */}
       <Dialog
@@ -989,6 +1214,155 @@ export function FinanceView({ settings }: FinanceViewProps) {
             }}
           >
             {t.finance.deleteBudgetConfirm}
+          </Button>
+        </div>
+      </Dialog>
+
+      {/* Add / Edit Recurring Transaction Dialog */}
+      <Dialog
+        open={recurringDialogOpen}
+        onClose={() => setRecurringDialogOpen(false)}
+        title={editingRecurring ? t.finance.editRecurringTitle : t.finance.addRecurringTitle}
+        description={t.finance.recurringDialogDesc}
+      >
+        <form onSubmit={handleSaveRecurring} className="space-y-3.5">
+          {recurringError ? (
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+              {recurringError}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="fin-rec-type">{t.finance.type}</Label>
+              <Select
+                id="fin-rec-type"
+                {...recurringForm.register('type', {
+                  onChange: (e) => {
+                    const nextType = e.target.value as 'income' | 'expense';
+                    recurringForm.setValue(
+                      'category',
+                      nextType === 'income' ? 'Salary' : 'Rent'
+                    );
+                  },
+                })}
+              >
+                <option value="expense">{t.finance.tabExpense}</option>
+                <option value="income">{t.finance.tabIncome}</option>
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="fin-rec-amount">
+                {t.finance.amount} ({settings.currency})
+              </Label>
+              <Input
+                id="fin-rec-amount"
+                type="number"
+                step={isZeroDecimalCurrency(settings.currency) ? '1' : '0.01'}
+                min={isZeroDecimalCurrency(settings.currency) ? '1' : '0.01'}
+                className="font-mono-num"
+                {...recurringForm.register('amount', { valueAsNumber: true })}
+              />
+              {recurringForm.formState.errors.amount ? (
+                <p className="mt-1 text-xs text-red-500">
+                  {recurringForm.formState.errors.amount.message}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <CategorySelectField
+              id="fin-rec-category"
+              label={t.finance.category}
+              scope={watchedRecurringType === 'income' ? 'income' : 'expense'}
+              value={recurringForm.watch('category')}
+              onChange={(nextCat) =>
+                recurringForm.setValue('category', nextCat, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              language={settings.language}
+              extraValues={editingRecurring ? [editingRecurring.category] : []}
+            />
+
+            <div>
+              <Label htmlFor="fin-rec-frequency">{t.finance.frequencyLabel}</Label>
+              <Select id="fin-rec-frequency" {...recurringForm.register('frequency')}>
+                <option value="monthly">{t.finance.freqMonthly}</option>
+                <option value="weekly">{t.finance.freqWeekly}</option>
+                <option value="daily">{t.finance.freqDaily}</option>
+                <option value="yearly">{t.finance.freqYearly}</option>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="fin-rec-start-date">{t.finance.startDateLabel}</Label>
+              <Input id="fin-rec-start-date" type="date" {...recurringForm.register('startDate')} />
+              {recurringForm.formState.errors.startDate ? (
+                <p className="mt-1 text-xs text-red-500">
+                  {recurringForm.formState.errors.startDate.message}
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              <Label htmlFor="fin-rec-desc">{t.finance.description}</Label>
+              <Input
+                id="fin-rec-desc"
+                placeholder={t.finance.recurringDescPlaceholder}
+                {...recurringForm.register('description')}
+                autoFocus
+              />
+              {recurringForm.formState.errors.description ? (
+                <p className="mt-1 text-xs text-red-500">
+                  {recurringForm.formState.errors.description.message}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              {...recurringForm.register('enabled')}
+              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span>{t.finance.enableRecurringLabel}</span>
+          </label>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setRecurringDialogOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" disabled={recurringForm.formState.isSubmitting}>
+              {editingRecurring ? t.common.saveChanges : t.finance.addRecurring}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Confirm Delete Recurring Rule Dialog */}
+      <Dialog
+        open={!!deletingRecurring}
+        onClose={() => setDeletingRecurring(null)}
+        title={t.finance.deleteRecurringTitle}
+        description={
+          deletingRecurring
+            ? `${deletingRecurring.description} (${formatCurrency(deletingRecurring.amount, settings.currency)}) — ${t.finance.deleteRecurringDesc}`
+            : undefined
+        }
+      >
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" onClick={() => setDeletingRecurring(null)}>
+            {t.common.cancel}
+          </Button>
+          <Button variant="danger" onClick={() => void handleConfirmDeleteRecurring()}>
+            {t.common.delete}
           </Button>
         </div>
       </Dialog>

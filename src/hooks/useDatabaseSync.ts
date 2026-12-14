@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
-import { db, DEFAULT_SETTINGS, initializeDatabase } from '@/src/db/database';
+import {
+  db,
+  DEFAULT_SETTINGS,
+  initializeDatabase,
+  syncRecurringTransactions,
+} from '@/src/db/database';
 import { useLiveQuery } from '@/src/hooks/useLiveQuery';
+import { getTodayDateString } from '@/src/lib/utils';
 import type { AppSettings, ThemeMode } from '@/src/types/models';
 
 function applyThemeToDocument(theme: ThemeMode) {
@@ -48,6 +54,14 @@ export function useDatabaseSync() {
   }, []);
 
   const currentSettings = settings ?? DEFAULT_SETTINGS;
+  const todayInTimezone = getTodayDateString(currentSettings.timezone);
+
+  useEffect(() => {
+    if (!isReady) return;
+    void syncRecurringTransactions(todayInTimezone).catch((err) => {
+      console.error('Failed to sync recurring transactions:', err);
+    });
+  }, [isReady, todayInTimezone]);
 
   useEffect(() => {
     applyThemeToDocument(currentSettings.theme);

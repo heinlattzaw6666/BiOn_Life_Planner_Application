@@ -40,7 +40,11 @@ export function AppShell({ settings, children }: AppShellProps) {
         <Plus className="h-5 w-5" />
       </button>
 
-      <MobileNav currentTheme={settings.theme} language={settings.language} />
+      <MobileNav
+        currentTheme={settings.theme}
+        language={settings.language}
+        mobileNavTabs={settings.mobileNavTabs}
+      />
       <QuickAddDialog settings={settings} />
       <OfflineIndicator language={settings.language} />
     </div>

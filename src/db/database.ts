@@ -10,13 +10,16 @@ import type {
   HabitLog,
   JournalEntry,
   Project,
+  RecurringTransaction,
+  RecurringTransactionFrequency,
   StudySession,
   Subject,
   TaskItem,
   Transaction,
 } from '@/src/types/models';
 import { DEFAULT_CATEGORIES_BY_SCOPE } from '@/src/lib/categories';
-import { generateId } from '@/src/lib/utils';
+import { resolveMobileNavTabs } from '@/src/lib/navigation';
+import { generateId, getAddDaysDateString, getTodayDateString } from '@/src/lib/utils';
 import {
   backupPayloadSchema,
   budgetInputSchema,
@@ -25,6 +28,7 @@ import {
   habitInputSchema,
   journalEntryInputSchema,
   projectInputSchema,
+  recurringTransactionInputSchema,
   reminderInputSchema,
   settingsPatchSchema,
   studySessionInputSchema,
@@ -38,6 +42,7 @@ import {
   type HabitInput,
   type JournalEntryInput,
   type ProjectInput,
+  type RecurringTransactionInput,
   type ReminderInput,
   type SettingsPatch,
   type StudySessionInput,
@@ -68,6 +73,7 @@ export class MyLifeDatabase extends Dexie {
   habits!: Table<Habit, string>;
   habitLogs!: Table<HabitLog, string>;
   transactions!: Table<Transaction, string>;
+  recurringTransactions!: Table<RecurringTransaction, string>;
   budgets!: Table<Budget, string>;
   journalEntries!: Table<JournalEntry, string>;
   goals!: Table<Goal, string>;
@@ -103,6 +109,24 @@ export class MyLifeDatabase extends Dexie {
       habits: 'id, category, targetFrequency, archived, createdAt',
       habitLogs: 'id, habitId, date, completed, [habitId+date], createdAt',
       transactions: 'id, type, category, date, createdAt',
+      budgets: 'id, month, category, [month+category], createdAt',
+      journalEntries: 'id, date, mood, createdAt',
+      goals: 'id, category, status, targetDate, createdAt',
+      projects: 'id, goalId, status, targetDate, createdAt',
+      reminders: 'id, date, time, enabled, completed, recurrence, createdAt',
+      settings: 'id',
+    });
+
+    // Schema v3: Add Recurring Transactions table and recurringRuleId index on transactions
+    this.version(3).stores({
+      events: 'id, category, startDate, endDate, recurrence, createdAt',
+      tasks: 'id, status, priority, category, dueDate, linkedEventId, createdAt',
+      subjects: 'id, name, archived, createdAt',
+      studySessions: 'id, subjectId, date, mode, createdAt',
+      habits: 'id, category, targetFrequency, archived, createdAt',
+      habitLogs: 'id, habitId, date, completed, [habitId+date], createdAt',
+      transactions: 'id, type, category, date, recurringRuleId, createdAt',
+      recurringTransactions: 'id, type, frequency, enabled, nextDueDate, createdAt',
       budgets: 'id, month, category, [month+category], createdAt',
       journalEntries: 'id, date, mood, createdAt',
       goals: 'id, category, status, targetDate, createdAt',
@@ -152,6 +176,9 @@ export async function updateAppSettings(patch: SettingsPatch): Promise<AppSettin
       ...current,
       ...validated,
       customCategories: mergedCustomCategories,
+      mobileNavTabs: validated.mobileNavTabs
+        ? resolveMobileNavTabs(validated.mobileNavTabs)
+        : current.mobileNavTabs,
       id: 'app-settings',
       updatedAt: new Date().toISOString(),
     };
@@ -510,6 +537,183 @@ export async function updateTransaction(
 
 export async function deleteTransaction(id: string): Promise<void> {
   await db.transactions.delete(id);
+}
+
+export function advanceRecurringDate(
+  currentYmd: string,
+  startDate: string,
+  frequency: RecurringTransactionFrequency
+): string {
+  if (frequency === 'daily') {
+    return getAddDaysDateString(currentYmd, 1);
+  }
+  if (frequency === 'weekly') {
+    return getAddDaysDateString(currentYmd, 7);
+  }
+
+  const [cy, cm] = currentYmd.split('-').map(Number);
+  const [, sm, sd] = startDate.split('-').map(Number);
+
+  if (frequency === 'monthly') {
+    let ny = cy;
+    let nm = cm + 1;
+    if (nm > 12) {
+      ny += 1;
+      nm = 1;
+    }
+    const maxDay = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+    const nd = Math.min(sd || 1, maxDay);
+    return `${ny}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
+  }
+
+  // yearly
+  const ny = cy + 1;
+  const targetMonth = sm || cm;
+  const maxDay = new Date(Date.UTC(ny, targetMonth, 0)).getUTCDate();
+  const nd = Math.min(sd || 1, maxDay);
+  return `${ny}-${String(targetMonth).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
+}
+
+export async function syncRecurringTransactions(todayYmd?: string): Promise<number> {
+  const settings = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+  const targetToday = todayYmd ?? getTodayDateString(settings.timezone);
+
+  return db.transaction('rw', [db.recurringTransactions, db.transactions], async () => {
+    const rules = await db.recurringTransactions.toArray();
+    let createdCount = 0;
+    const now = new Date().toISOString();
+
+    for (const rule of rules) {
+      if (!rule.enabled || rule.nextDueDate > targetToday) {
+        continue;
+      }
+
+      const existingForRule = await db.transactions
+        .where('recurringRuleId')
+        .equals(rule.id)
+        .toArray();
+      const existingDates = new Set(existingForRule.map((item) => item.date));
+
+      let cursor = rule.nextDueDate;
+      let lastGeneratedDate = rule.lastGeneratedDate;
+      let iterations = 0;
+
+      while (cursor <= targetToday && iterations < 60) {
+        if (!existingDates.has(cursor)) {
+          await db.transactions.add({
+            id: generateId(),
+            type: rule.type,
+            amount: rule.amount,
+            category: rule.category,
+            date: cursor,
+            description: rule.description,
+            recurringRuleId: rule.id,
+            createdAt: now,
+          });
+          existingDates.add(cursor);
+          createdCount += 1;
+        }
+        lastGeneratedDate = cursor;
+        cursor = advanceRecurringDate(cursor, rule.startDate, rule.frequency);
+        iterations += 1;
+      }
+
+      await db.recurringTransactions.update(rule.id, {
+        nextDueDate: cursor,
+        lastGeneratedDate,
+        updatedAt: now,
+      });
+    }
+
+    return createdCount;
+  });
+}
+
+export async function createRecurringTransaction(
+  input: RecurringTransactionInput,
+  todayYmd?: string
+): Promise<RecurringTransaction> {
+  const validated = recurringTransactionInputSchema.parse(input);
+  const now = new Date().toISOString();
+  const record: RecurringTransaction = {
+    id: generateId(),
+    type: validated.type,
+    amount: validated.amount,
+    category: validated.category,
+    description: validated.description,
+    frequency: validated.frequency,
+    startDate: validated.startDate,
+    nextDueDate: validated.startDate,
+    enabled: validated.enabled,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.recurringTransactions.add(record);
+  if (record.enabled) {
+    await syncRecurringTransactions(todayYmd);
+  }
+  return (await db.recurringTransactions.get(record.id)) ?? record;
+}
+
+export async function updateRecurringTransaction(
+  id: string,
+  input: RecurringTransactionInput,
+  todayYmd?: string
+): Promise<RecurringTransaction> {
+  const validated = recurringTransactionInputSchema.parse(input);
+  const updated = await db.transaction('rw', db.recurringTransactions, async () => {
+    const existing = await db.recurringTransactions.get(id);
+    if (!existing) {
+      throw new Error('Recurring transaction not found');
+    }
+    const scheduleChanged =
+      existing.startDate !== validated.startDate ||
+      existing.frequency !== validated.frequency;
+    const nextRecord: RecurringTransaction = {
+      ...existing,
+      type: validated.type,
+      amount: validated.amount,
+      category: validated.category,
+      description: validated.description,
+      frequency: validated.frequency,
+      startDate: validated.startDate,
+      nextDueDate: scheduleChanged ? validated.startDate : existing.nextDueDate,
+      enabled: validated.enabled,
+      updatedAt: new Date().toISOString(),
+    };
+    await db.recurringTransactions.put(nextRecord);
+    return nextRecord;
+  });
+
+  if (updated.enabled) {
+    await syncRecurringTransactions(todayYmd);
+  }
+  return (await db.recurringTransactions.get(id)) ?? updated;
+}
+
+export async function toggleRecurringTransactionEnabled(
+  id: string,
+  todayYmd?: string
+): Promise<boolean> {
+  const nextEnabled = await db.transaction('rw', db.recurringTransactions, async () => {
+    const existing = await db.recurringTransactions.get(id);
+    if (!existing) return false;
+    const enabled = !existing.enabled;
+    await db.recurringTransactions.update(id, {
+      enabled,
+      updatedAt: new Date().toISOString(),
+    });
+    return enabled;
+  });
+
+  if (nextEnabled) {
+    await syncRecurringTransactions(todayYmd);
+  }
+  return nextEnabled;
+}
+
+export async function deleteRecurringTransaction(id: string): Promise<void> {
+  await db.recurringTransactions.delete(id);
 }
 
 export async function upsertBudget(input: BudgetInput): Promise<Budget> {
@@ -928,6 +1132,7 @@ export async function clearAllUserData(): Promise<void> {
       db.habits,
       db.habitLogs,
       db.transactions,
+      db.recurringTransactions,
       db.budgets,
       db.journalEntries,
       db.goals,
@@ -943,6 +1148,7 @@ export async function clearAllUserData(): Promise<void> {
         db.habits.clear(),
         db.habitLogs.clear(),
         db.transactions.clear(),
+        db.recurringTransactions.clear(),
         db.budgets.clear(),
         db.journalEntries.clear(),
         db.goals.clear(),
@@ -962,6 +1168,7 @@ export async function exportAllData(): Promise<BackupPayload> {
     habits,
     habitLogs,
     transactions,
+    recurringTransactions,
     budgets,
     journalEntries,
     goals,
@@ -976,6 +1183,7 @@ export async function exportAllData(): Promise<BackupPayload> {
     db.habits.toArray(),
     db.habitLogs.toArray(),
     db.transactions.toArray(),
+    db.recurringTransactions.toArray(),
     db.budgets.toArray(),
     db.journalEntries.toArray(),
     db.goals.toArray(),
@@ -996,6 +1204,7 @@ export async function exportAllData(): Promise<BackupPayload> {
       habits,
       habitLogs,
       transactions,
+      recurringTransactions,
       budgets,
       journalEntries,
       goals,
@@ -1013,6 +1222,7 @@ export async function restoreBackupData(
   const validated = backupPayloadSchema.parse(rawPayload);
   const d = validated.data;
   const reminders = d.reminders ?? [];
+  const recurringTransactions = d.recurringTransactions ?? [];
 
   await db.transaction(
     'rw',
@@ -1024,6 +1234,7 @@ export async function restoreBackupData(
       db.habits,
       db.habitLogs,
       db.transactions,
+      db.recurringTransactions,
       db.budgets,
       db.journalEntries,
       db.goals,
@@ -1041,6 +1252,7 @@ export async function restoreBackupData(
           db.habits.clear(),
           db.habitLogs.clear(),
           db.transactions.clear(),
+          db.recurringTransactions.clear(),
           db.budgets.clear(),
           db.journalEntries.clear(),
           db.goals.clear(),
@@ -1057,6 +1269,9 @@ export async function restoreBackupData(
         d.habits.length ? db.habits.bulkPut(d.habits) : Promise.resolve(),
         d.habitLogs.length ? db.habitLogs.bulkPut(d.habitLogs) : Promise.resolve(),
         d.transactions.length ? db.transactions.bulkPut(d.transactions) : Promise.resolve(),
+        recurringTransactions.length
+          ? db.recurringTransactions.bulkPut(recurringTransactions)
+          : Promise.resolve(),
         d.budgets.length ? db.budgets.bulkPut(d.budgets) : Promise.resolve(),
         d.journalEntries.length ? db.journalEntries.bulkPut(d.journalEntries) : Promise.resolve(),
         d.goals.length ? db.goals.bulkPut(d.goals) : Promise.resolve(),

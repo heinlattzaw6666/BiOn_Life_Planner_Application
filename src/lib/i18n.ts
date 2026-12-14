@@ -485,6 +485,30 @@ export interface Translations {
     deleteTxTitle: string;
     deleteBudgetTitle: string;
     deleteBudgetConfirm: string;
+    recurringTitle: string;
+    recurringSubtitle: string;
+    addRecurring: string;
+    noRecurringYet: string;
+    addFirstRecurring: string;
+    editRecurringTitle: string;
+    addRecurringTitle: string;
+    recurringDialogDesc: string;
+    recurringDescPlaceholder: string;
+    frequencyLabel: string;
+    freqDaily: string;
+    freqWeekly: string;
+    freqMonthly: string;
+    freqYearly: string;
+    startDateLabel: string;
+    nextDuePrefix: string;
+    activeStatus: string;
+    pausedStatus: string;
+    pauseRule: string;
+    resumeRule: string;
+    autoLoggedLabel: string;
+    enableRecurringLabel: string;
+    deleteRecurringTitle: string;
+    deleteRecurringDesc: string;
   };
   habits: {
     title: string;
@@ -659,6 +683,13 @@ export interface Translations {
     scopeIncome: string;
     scopeHabit: string;
     scopeGoal: string;
+    mobileNavTitle: string;
+    mobileNavDesc: string;
+    mobileNavCustomizeBtn: string;
+    mobileNavDoneBtn: string;
+    mobileNavResetBtn: string;
+    mobileNavSelectedPrefix: string;
+    mobileNavSelectExactHint: string;
     storageCardTitle: string;
     storageDesc: string;
     statEvents: string;
@@ -666,6 +697,7 @@ export interface Translations {
     statStudyLogs: string;
     statHabits: string;
     statTransactions: string;
+    statRecurring: string;
     statJournal: string;
     statGoals: string;
     statProjects: string;
@@ -1201,6 +1233,32 @@ const en: Translations = {
     deleteTxTitle: 'Delete transaction?',
     deleteBudgetTitle: 'Delete category budget?',
     deleteBudgetConfirm: 'Delete Budget',
+    recurringTitle: 'Recurring Income & Expenses',
+    recurringSubtitle: 'Auto-logged on schedule when active',
+    addRecurring: 'Add Recurring',
+    noRecurringYet:
+      'No recurring income or expenses yet. Add salary, rent, or subscriptions once to log them automatically.',
+    addFirstRecurring: 'Add Recurring Rule',
+    editRecurringTitle: 'Edit Recurring Transaction',
+    addRecurringTitle: 'New Recurring Transaction',
+    recurringDialogDesc: 'Automatically creates ledger entries on each due date.',
+    recurringDescPlaceholder: 'e.g., Monthly salary / Apartment rent / Phone bill',
+    frequencyLabel: 'Frequency',
+    freqDaily: 'Daily',
+    freqWeekly: 'Weekly',
+    freqMonthly: 'Monthly',
+    freqYearly: 'Yearly',
+    startDateLabel: 'Start Date',
+    nextDuePrefix: 'Next:',
+    activeStatus: 'Active',
+    pausedStatus: 'Paused',
+    pauseRule: 'Pause',
+    resumeRule: 'Resume',
+    autoLoggedLabel: 'Auto',
+    enableRecurringLabel: 'Automatically log transactions on schedule',
+    deleteRecurringTitle: 'Delete recurring rule?',
+    deleteRecurringDesc:
+      'Past logged transactions stay in your ledger, and future auto-entries will stop.',
   },
   habits: {
     title: 'Habit Tracker',
@@ -1376,6 +1434,15 @@ const en: Translations = {
     scopeIncome: 'Income',
     scopeHabit: 'Habits',
     scopeGoal: 'Goals',
+    mobileNavTitle: 'Mobile Bottom Bar (4 Pinned Tabs)',
+    mobileNavDesc:
+      'Choose which 4 sections appear directly on the mobile bottom bar. All other sections stay in More.',
+    mobileNavCustomizeBtn: 'Customize Tabs',
+    mobileNavDoneBtn: 'Done',
+    mobileNavResetBtn: 'Reset Default',
+    mobileNavSelectedPrefix: 'Pinned:',
+    mobileNavSelectExactHint:
+      'Select 4 tabs for the bottom bar. Tap a selected tab to remove it, then pick another.',
     storageCardTitle: 'Local Storage & JSON Backup',
     storageDesc:
       "All personal records stay exclusively in your browser's local IndexedDB database with zero cloud sync. Export a backup to your device folder (On My iPhone / Downloads) anytime, optionally locked with a password.",
@@ -1384,6 +1451,7 @@ const en: Translations = {
     statStudyLogs: 'Study Logs',
     statHabits: 'Habits',
     statTransactions: 'Transactions',
+    statRecurring: 'Recurring Rules',
     statJournal: 'Journal',
     statGoals: 'Goals',
     statProjects: 'Projects',
@@ -1924,6 +1992,32 @@ const my: Translations = {
     deleteTxTitle: 'ငွေစာရင်း ဖျက်မလား?',
     deleteBudgetTitle: 'ဘတ်ဂျက် ဖျက်မလား?',
     deleteBudgetConfirm: 'ဘတ်ဂျက်ဖျက်မည်',
+    recurringTitle: 'လစဉ် ပုံသေငွေစာရင်းများ (Recurring)',
+    recurringSubtitle: 'ဖွင့်ထားပါက သတ်မှတ်ရက်ရောက်တိုင်း အလိုအလျောက် စာရင်းသွင်းပေးပါမည်',
+    addRecurring: 'ပုံသေစာရင်းထည့်',
+    noRecurringYet:
+      'ပုံသေ ဝင်ငွေ/ထွက်ငွေ မထည့်ရသေးပါ။ လစာ၊ အခန်းခ၊ ဖုန်းဘေလ် သို့မဟုတ် Subscription များကို တစ်ခါထည့်ထားရုံဖြင့် အလိုအလျောက် စာရင်းသွင်းပေးပါမည်။',
+    addFirstRecurring: 'ပုံသေစာရင်း စတင်ထည့်မည်',
+    editRecurringTitle: 'ပုံသေငွေစာရင်း ပြင်ဆင်ရန်',
+    addRecurringTitle: 'ပုံသေငွေစာရင်း အသစ်ထည့်ရန်',
+    recurringDialogDesc: 'သတ်မှတ်ရက် ရောက်ရှိတိုင်း ငွေစာရင်းထဲသို့ အလိုအလျောက် ထည့်သွင်းပေးပါမည်။',
+    recurringDescPlaceholder: 'ဥပမာ - လစာ / အခန်းခ / ဖုန်းဘေလ်',
+    frequencyLabel: 'အကြိမ်အရေအတွက်',
+    freqDaily: 'နေ့စဉ်',
+    freqWeekly: 'အပတ်စဉ်',
+    freqMonthly: 'လစဉ်',
+    freqYearly: 'နှစ်စဉ်',
+    startDateLabel: 'စတင်မည့်ရက်စွဲ',
+    nextDuePrefix: 'နောက်တစ်ကြိမ်:',
+    activeStatus: 'ဖွင့်ထား',
+    pausedStatus: 'ခေတ္တရပ်ထား',
+    pauseRule: 'ရပ်ထားမည်',
+    resumeRule: 'ပြန်ဖွင့်မည်',
+    autoLoggedLabel: 'အလိုအလျောက်',
+    enableRecurringLabel: 'သတ်မှတ်ရက်ရောက်တိုင်း အလိုအလျောက် စာရင်းသွင်းမည်',
+    deleteRecurringTitle: 'ပုံသေစာရင်း ဖျက်မလား?',
+    deleteRecurringDesc:
+      'ယခင်သွင်းပြီးသား ငွေစာရင်းမှတ်တမ်းများ ဆက်ရှိနေမည်ဖြစ်ပြီး နောက်ထပ်အလိုအလျောက် ထည့်ခြင်းကိုသာ ရပ်တန့်ပါမည်။',
   },
   habits: {
     title: 'အလေ့အကျင့် မှတ်တမ်း',
@@ -2099,6 +2193,15 @@ const my: Translations = {
     scopeIncome: 'ဝင်ငွေ (Income)',
     scopeHabit: 'အလေ့အကျင့် (Habits)',
     scopeGoal: 'ရည်မှန်းချက် (Goals)',
+    mobileNavTitle: 'ဖုန်းအောက်ခြေ Tab ဘား (၄ ခု စိတ်ကြိုက်ရွေးရန်)',
+    mobileNavDesc:
+      'ဖုန်းဖြင့်သုံးသည့်အခါ အောက်ခြေဘားတွင် တိုက်ရိုက်ပေါ်စေလိုသော မီနူး ၄ ခုကို ရွေးချယ်ပါ (ကျန်မီနူးများသည် More ထဲတွင် ရှိနေပါမည်)။',
+    mobileNavCustomizeBtn: 'Tab များပြင်မည်',
+    mobileNavDoneBtn: 'ပြီးပြီ',
+    mobileNavResetBtn: 'မူလအတိုင်း',
+    mobileNavSelectedPrefix: 'ရွေးထားသည်:',
+    mobileNavSelectExactHint:
+      'အောက်ခြေဘားအတွက် မီနူး ၄ ခု ရွေးချယ်ပါ။ ပြောင်းလိုလျှင် ရွေးထားသည်ကို နှိပ်ဖြုတ်ပြီး အသစ်ရွေးနိုင်ပါသည်။',
     storageCardTitle: 'စက်တွင်းသိမ်းဆည်းမှုနှင့် JSON Backup',
     storageDesc:
       'ကိုယ်ရေးကိုယ်တာ မှတ်တမ်းအားလုံးသည် Cloud ပေါ်မတင်ဘဲ ဤစက်ထဲရှိ IndexedDB တွင်သာ ရှိပါသည်။ အချိန်မရွေး Backup ဖိုင်ထုတ်ယူသိမ်းဆည်းနိုင်ပြီး Password ဖြင့်လည်း Lock ချနိုင်ပါသည်။',
@@ -2107,6 +2210,7 @@ const my: Translations = {
     statStudyLogs: 'စာကျက်မှတ်တမ်း',
     statHabits: 'အလေ့အကျင့်',
     statTransactions: 'ငွေစာရင်း',
+    statRecurring: 'ပုံသေစာရင်း',
     statJournal: 'မှတ်တမ်း',
     statGoals: 'ရည်မှန်းချက်',
     statProjects: 'ပရောဂျက်',
@@ -2645,6 +2749,32 @@ const ja: Translations = {
     deleteTxTitle: '取引を削除しますか？',
     deleteBudgetTitle: 'カテゴリ予算を削除しますか？',
     deleteBudgetConfirm: '予算を削除',
+    recurringTitle: '定期的な収入・支出',
+    recurringSubtitle: '有効なルールは期日に自動で記帳されます',
+    addRecurring: '定期取引を追加',
+    noRecurringYet:
+      '定期取引はまだ登録されていません。給与・家賃・サブスクなどを一度登録すると自動で家計簿に記録されます。',
+    addFirstRecurring: '定期取引を登録',
+    editRecurringTitle: '定期取引を編集',
+    addRecurringTitle: '新しい定期取引',
+    recurringDialogDesc: '指定した周期で自動的に取引履歴へ追加されます。',
+    recurringDescPlaceholder: '例: 毎月の給与 / 家賃 / 携帯料金',
+    frequencyLabel: '頻度',
+    freqDaily: '毎日',
+    freqWeekly: '毎週',
+    freqMonthly: '毎月',
+    freqYearly: '毎年',
+    startDateLabel: '開始日',
+    nextDuePrefix: '次回:',
+    activeStatus: '有効',
+    pausedStatus: '一時停止',
+    pauseRule: '一時停止',
+    resumeRule: '再開',
+    autoLoggedLabel: '自動記録',
+    enableRecurringLabel: 'スケジュール通りに自動で取引を記録する',
+    deleteRecurringTitle: '定期取引のルールを削除しますか？',
+    deleteRecurringDesc:
+      'これまでに記録された過去の取引履歴は残り、今後の自動登録のみ停止されます。',
   },
   habits: {
     title: '習慣トラッカー',
@@ -2820,6 +2950,15 @@ const ja: Translations = {
     scopeIncome: '収入',
     scopeHabit: '習慣',
     scopeGoal: '目標',
+    mobileNavTitle: 'モバイル下部タブバー (4つまで固定)',
+    mobileNavDesc:
+      'モバイル画面の下部バーに直接表示する4つの機能を選べます。それ以外は「その他」に入ります。',
+    mobileNavCustomizeBtn: 'タブを変更',
+    mobileNavDoneBtn: '完了',
+    mobileNavResetBtn: '初期設定に戻す',
+    mobileNavSelectedPrefix: '選択中:',
+    mobileNavSelectExactHint:
+      '4つのタブを選択してください。選択済みのタブをタップして外し、別のタブを選べます。',
     storageCardTitle: 'ローカル保存と JSON バックアップ',
     storageDesc:
       'すべての個人データはお使いのブラウザ内の IndexedDB にのみ保存され、クラウドには送信されません。いつでもファイルに書き出せ、パスワードによる暗号化も可能です。',
@@ -2828,6 +2967,7 @@ const ja: Translations = {
     statStudyLogs: '学習記録',
     statHabits: '習慣',
     statTransactions: '収支',
+    statRecurring: '定期取引',
     statJournal: '日記',
     statGoals: '目標',
     statProjects: '案件',

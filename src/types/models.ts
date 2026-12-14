@@ -135,6 +135,8 @@ export type BuiltInExpenseCategory =
 
 export type ExpenseCategory = string;
 
+export type RecurringTransactionFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
 export interface Transaction {
   id: string;
   type: TransactionType;
@@ -142,7 +144,23 @@ export interface Transaction {
   category: ExpenseCategory;
   date: string; // YYYY-MM-DD
   description: string;
+  recurringRuleId?: string;
   createdAt: string;
+}
+
+export interface RecurringTransaction {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  category: ExpenseCategory;
+  description: string;
+  frequency: RecurringTransactionFrequency;
+  startDate: string; // YYYY-MM-DD (also preserves day-of-month anchor)
+  nextDueDate: string; // YYYY-MM-DD
+  lastGeneratedDate?: string; // YYYY-MM-DD
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Budget {
@@ -237,6 +255,7 @@ export interface AppSettings {
   notificationsEnabled: boolean;
   holidayCalendars?: HolidayCountry[];
   customCategories?: CustomCategoriesConfig;
+  mobileNavTabs?: ModuleId[];
   createdAt: string;
   updatedAt: string;
 }

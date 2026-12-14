@@ -10,6 +10,8 @@ import {
   Monitor,
   Moon,
   Plus,
+  RotateCcw,
+  SlidersHorizontal,
   Sun,
   Tag,
   Trash2,
@@ -36,6 +38,11 @@ import {
 import { ALL_HOLIDAY_COUNTRIES, resolveHolidayCalendars } from '@/src/lib/holidays';
 import { getTranslations } from '@/src/lib/i18n';
 import {
+  DEFAULT_MOBILE_NAV_TABS,
+  NAV_ITEMS,
+  resolveMobileNavTabs,
+} from '@/src/lib/navigation';
+import {
   cn,
   formatCurrency,
   formatDisplayDate,
@@ -50,6 +57,7 @@ import type {
   DateFormatMode,
   FirstDayOfWeek,
   HolidayCountry,
+  ModuleId,
   ThemeMode,
 } from '@/src/types/models';
 
@@ -108,6 +116,17 @@ export function SettingsView({ settings }: SettingsViewProps) {
   const [newCategoryName, setNewCategoryName] = React.useState('');
   const [categoryError, setCategoryError] = React.useState<string | null>(null);
 
+  // Mobile Bottom Bar Tabs customization state
+  const resolvedMobileTabs = React.useMemo(
+    () => resolveMobileNavTabs(settings.mobileNavTabs),
+    [settings.mobileNavTabs]
+  );
+  const [draftMobileTabs, setDraftMobileTabs] = React.useState<ModuleId[]>(resolvedMobileTabs);
+
+  React.useEffect(() => {
+    setDraftMobileTabs(resolvedMobileTabs);
+  }, [resolvedMobileTabs]);
+
   const statusTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
@@ -152,6 +171,26 @@ export function SettingsView({ settings }: SettingsViewProps) {
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Failed to save preferences.');
     }
+  };
+
+  const handleToggleMobileTab = async (id: ModuleId) => {
+    if (draftMobileTabs.includes(id)) {
+      setDraftMobileTabs(draftMobileTabs.filter((tabId) => tabId !== id));
+      return;
+    }
+    if (draftMobileTabs.length >= 4) {
+      return;
+    }
+    const next = [...draftMobileTabs, id];
+    setDraftMobileTabs(next);
+    if (next.length === 4) {
+      await handleUpdate({ mobileNavTabs: next });
+    }
+  };
+
+  const handleResetMobileTabs = async () => {
+    setDraftMobileTabs(DEFAULT_MOBILE_NAV_TABS);
+    await handleUpdate({ mobileNavTabs: DEFAULT_MOBILE_NAV_TABS });
   };
 
   const handleConfirmClear = async () => {
@@ -577,6 +616,74 @@ export function SettingsView({ settings }: SettingsViewProps) {
         </CardContent>
       </Card>
 
+      {/* Mobile Bottom Navigation Bar */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              <CardTitle>{t.settings.mobileNavTitle}</CardTitle>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void handleResetMobileTabs()}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>{t.settings.mobileNavResetBtn}</span>
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t.settings.mobileNavDesc}
+            </p>
+            <span className="font-mono-num text-xs font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+              {draftMobileTabs.length}/4
+            </span>
+          </div>
+
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {t.settings.mobileNavSelectExactHint}
+          </p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const slotIndex = draftMobileTabs.indexOf(item.id);
+              const selected = slotIndex !== -1;
+              const disabled = !selected && draftMobileTabs.length >= 4;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => void handleToggleMobileTab(item.id)}
+                  className={cn(
+                    'min-h-[44px] flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed',
+                    selected
+                      ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-200'
+                      : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-white/[0.08] dark:text-slate-300 dark:hover:bg-white/[0.05]'
+                  )}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{t.nav[item.id].label}</span>
+                  </span>
+                  {selected ? (
+                    <span className="font-mono-num text-xs font-bold shrink-0">
+                      {slotIndex + 1}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Custom Categories Manager */}
       <Card>
         <CardHeader>
@@ -906,6 +1013,12 @@ export function SettingsView({ settings }: SettingsViewProps) {
                 <div>
                   <span className="text-slate-500">{t.nav.finance.mobileLabel}:</span>{' '}
                   <span className="font-semibold">{readyPayload.data.transactions.length}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">{t.settings.statRecurring}:</span>{' '}
+                  <span className="font-semibold">
+                    {readyPayload.data.recurringTransactions?.length ?? 0}
+                  </span>
                 </div>
                 <div>
                   <span className="text-slate-500">{t.settings.statJournal}:</span>{' '}

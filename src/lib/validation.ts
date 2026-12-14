@@ -58,6 +58,29 @@ export const transactionInputSchema = z.object({
   description: z.string().trim().min(1, 'Description is required').max(140),
 });
 
+export const recurringTransactionInputSchema = z.object({
+  type: z.enum(['income', 'expense']),
+  amount: z.number().positive('Amount must be greater than 0').max(100000000),
+  category: z.string().trim().min(1, 'Category is required').max(50, 'Category is too long'),
+  description: z.string().trim().min(1, 'Description is required').max(140),
+  frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid start date'),
+  enabled: z.boolean(),
+});
+
+const moduleIdSchema = z.enum([
+  'dashboard',
+  'calendar',
+  'tasks',
+  'study',
+  'finance',
+  'habits',
+  'journal',
+  'goals',
+  'analytics',
+  'settings',
+]);
+
 const customCategoriesSchema = z
   .object({
     event: z.array(z.string().trim().min(1).max(50)).max(50).optional(),
@@ -81,6 +104,7 @@ export const settingsPatchSchema = z.object({
   notificationsEnabled: z.boolean().optional(),
   holidayCalendars: z.array(z.enum(['en', 'ja', 'my'])).max(3).optional(),
   customCategories: customCategoriesSchema,
+  mobileNavTabs: z.array(moduleIdSchema).max(4).optional(),
 });
 
 export const journalEntryInputSchema = z.object({
@@ -154,6 +178,7 @@ export const projectInputSchema = z.object({
 export type EventInput = z.infer<typeof eventInputSchema>;
 export type TaskInput = z.infer<typeof taskInputSchema>;
 export type TransactionInput = z.infer<typeof transactionInputSchema>;
+export type RecurringTransactionInput = z.infer<typeof recurringTransactionInputSchema>;
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
 export type JournalEntryInput = z.infer<typeof journalEntryInputSchema>;
 export type BudgetInput = z.infer<typeof budgetInputSchema>;
@@ -261,7 +286,23 @@ const backupTransactionSchema = z.object({
   category: z.string().min(1).max(50),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   description: z.string().min(1).max(140),
+  recurringRuleId: z.string().optional(),
   createdAt: z.string(),
+});
+
+const backupRecurringTransactionSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(['income', 'expense']),
+  amount: z.number().positive().max(100000000),
+  category: z.string().min(1).max(50),
+  description: z.string().min(1).max(140),
+  frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  nextDueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  lastGeneratedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  enabled: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
 });
 
 const backupBudgetSchema = z.object({
@@ -326,6 +367,7 @@ const backupSettingsSchema = z.object({
   notificationsEnabled: z.boolean(),
   holidayCalendars: z.array(z.enum(['en', 'ja', 'my'])).max(3).optional(),
   customCategories: customCategoriesSchema,
+  mobileNavTabs: z.array(moduleIdSchema).max(4).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -342,6 +384,7 @@ export const backupPayloadSchema = z.object({
     habits: z.array(backupHabitSchema),
     habitLogs: z.array(backupHabitLogSchema),
     transactions: z.array(backupTransactionSchema),
+    recurringTransactions: z.array(backupRecurringTransactionSchema).optional().default([]),
     budgets: z.array(backupBudgetSchema),
     journalEntries: z.array(backupJournalEntrySchema),
     goals: z.array(backupGoalSchema),
