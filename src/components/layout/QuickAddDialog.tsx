@@ -380,6 +380,11 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
               <div>
                 <Label htmlFor="quick-event-end-time">{t.quickAdd.endTime}</Label>
                 <Input id="quick-event-end-time" type="time" {...eventForm.register('endTime')} />
+                {eventForm.formState.errors.endTime ? (
+                  <p className="mt-1 text-xs text-red-500">
+                    {eventForm.formState.errors.endTime.message}
+                  </p>
+                ) : null}
               </div>
             </div>
           ) : null}

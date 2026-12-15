@@ -18,6 +18,7 @@ import type {
   Transaction,
 } from '@/src/types/models';
 import { DEFAULT_CATEGORIES_BY_SCOPE } from '@/src/lib/categories';
+import { DEMO_ID_PREFIX, buildDemoDataset } from '@/src/lib/demoData';
 import { resolveMobileNavTabs } from '@/src/lib/navigation';
 import { generateId, getAddDaysDateString, getTodayDateString } from '@/src/lib/utils';
 import {
@@ -574,6 +575,23 @@ export function advanceRecurringDate(
   return `${ny}-${String(targetMonth).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
 }
 
+function fastForwardNextDueDate(
+  nextDueDate: string,
+  startDate: string,
+  frequency: RecurringTransactionFrequency,
+  targetToday: string
+): string {
+  let cursor = nextDueDate;
+  let guard = 0;
+  while (cursor < targetToday && guard < 3660) {
+    const nextCursor = advanceRecurringDate(cursor, startDate, frequency);
+    if (nextCursor <= cursor) break;
+    cursor = nextCursor;
+    guard += 1;
+  }
+  return cursor;
+}
+
 export async function syncRecurringTransactions(todayYmd?: string): Promise<number> {
   const settings = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
   const targetToday = todayYmd ?? getTodayDateString(settings.timezone);
@@ -598,7 +616,7 @@ export async function syncRecurringTransactions(todayYmd?: string): Promise<numb
       let lastGeneratedDate = rule.lastGeneratedDate;
       let iterations = 0;
 
-      while (cursor <= targetToday && iterations < 60) {
+      while (cursor <= targetToday && iterations < 3660) {
         if (!existingDates.has(cursor)) {
           await db.transactions.add({
             id: generateId(),
@@ -614,7 +632,9 @@ export async function syncRecurringTransactions(todayYmd?: string): Promise<numb
           createdCount += 1;
         }
         lastGeneratedDate = cursor;
-        cursor = advanceRecurringDate(cursor, rule.startDate, rule.frequency);
+        const nextCursor = advanceRecurringDate(cursor, rule.startDate, rule.frequency);
+        if (nextCursor <= cursor) break;
+        cursor = nextCursor;
         iterations += 1;
       }
 
@@ -661,6 +681,9 @@ export async function updateRecurringTransaction(
   todayYmd?: string
 ): Promise<RecurringTransaction> {
   const validated = recurringTransactionInputSchema.parse(input);
+  const settings = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+  const targetToday = todayYmd ?? getTodayDateString(settings.timezone);
+
   const updated = await db.transaction('rw', db.recurringTransactions, async () => {
     const existing = await db.recurringTransactions.get(id);
     if (!existing) {
@@ -669,6 +692,15 @@ export async function updateRecurringTransaction(
     const scheduleChanged =
       existing.startDate !== validated.startDate ||
       existing.frequency !== validated.frequency;
+    let nextDueDate = scheduleChanged ? validated.startDate : existing.nextDueDate;
+    if (!scheduleChanged && !existing.enabled && validated.enabled && nextDueDate < targetToday) {
+      nextDueDate = fastForwardNextDueDate(
+        nextDueDate,
+        validated.startDate,
+        validated.frequency,
+        targetToday
+      );
+    }
     const nextRecord: RecurringTransaction = {
       ...existing,
       type: validated.type,
@@ -677,7 +709,7 @@ export async function updateRecurringTransaction(
       description: validated.description,
       frequency: validated.frequency,
       startDate: validated.startDate,
-      nextDueDate: scheduleChanged ? validated.startDate : existing.nextDueDate,
+      nextDueDate,
       enabled: validated.enabled,
       updatedAt: new Date().toISOString(),
     };
@@ -686,7 +718,7 @@ export async function updateRecurringTransaction(
   });
 
   if (updated.enabled) {
-    await syncRecurringTransactions(todayYmd);
+    await syncRecurringTransactions(targetToday);
   }
   return (await db.recurringTransactions.get(id)) ?? updated;
 }
@@ -695,19 +727,32 @@ export async function toggleRecurringTransactionEnabled(
   id: string,
   todayYmd?: string
 ): Promise<boolean> {
+  const settings = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+  const targetToday = todayYmd ?? getTodayDateString(settings.timezone);
+
   const nextEnabled = await db.transaction('rw', db.recurringTransactions, async () => {
     const existing = await db.recurringTransactions.get(id);
     if (!existing) return false;
     const enabled = !existing.enabled;
+    const nextDueDate =
+      enabled && existing.nextDueDate < targetToday
+        ? fastForwardNextDueDate(
+            existing.nextDueDate,
+            existing.startDate,
+            existing.frequency,
+            targetToday
+          )
+        : existing.nextDueDate;
     await db.recurringTransactions.update(id, {
       enabled,
+      nextDueDate,
       updatedAt: new Date().toISOString(),
     });
     return enabled;
   });
 
   if (nextEnabled) {
-    await syncRecurringTransactions(todayYmd);
+    await syncRecurringTransactions(targetToday);
   }
   return nextEnabled;
 }
@@ -1157,6 +1202,133 @@ export async function clearAllUserData(): Promise<void> {
       ]);
     }
   );
+}
+
+export async function getWorkspaceDataState(): Promise<{
+  totalRecords: number;
+  hasDemoData: boolean;
+}> {
+  const tables = [
+    db.events,
+    db.tasks,
+    db.subjects,
+    db.studySessions,
+    db.habits,
+    db.habitLogs,
+    db.transactions,
+    db.recurringTransactions,
+    db.budgets,
+    db.journalEntries,
+    db.goals,
+    db.projects,
+    db.reminders,
+  ];
+  const [counts, demoCounts] = await Promise.all([
+    Promise.all(tables.map((tbl) => tbl.count())),
+    Promise.all(tables.map((tbl) => tbl.where('id').startsWith(DEMO_ID_PREFIX).count())),
+  ]);
+  const totalRecords = counts.reduce((sum, n) => sum + n, 0);
+  const hasDemoData = demoCounts.some((n) => n > 0);
+  return { totalRecords, hasDemoData };
+}
+
+export async function loadDemoData(settings?: AppSettings): Promise<boolean> {
+  const resolvedSettings =
+    settings ?? (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+
+  return db.transaction(
+    'rw',
+    [
+      db.events,
+      db.tasks,
+      db.subjects,
+      db.studySessions,
+      db.habits,
+      db.habitLogs,
+      db.transactions,
+      db.recurringTransactions,
+      db.budgets,
+      db.journalEntries,
+      db.goals,
+      db.projects,
+      db.reminders,
+    ],
+    async () => {
+      const counts = await Promise.all([
+        db.events.count(),
+        db.tasks.count(),
+        db.subjects.count(),
+        db.studySessions.count(),
+        db.habits.count(),
+        db.habitLogs.count(),
+        db.transactions.count(),
+        db.recurringTransactions.count(),
+        db.budgets.count(),
+        db.journalEntries.count(),
+        db.goals.count(),
+        db.projects.count(),
+        db.reminders.count(),
+      ]);
+      const totalRecords = counts.reduce((sum, n) => sum + n, 0);
+      if (totalRecords > 0) {
+        return false;
+      }
+
+      const demo = buildDemoDataset(resolvedSettings);
+      await Promise.all([
+        db.events.bulkPut(demo.events),
+        db.tasks.bulkPut(demo.tasks),
+        db.subjects.bulkPut(demo.subjects),
+        db.studySessions.bulkPut(demo.studySessions),
+        db.habits.bulkPut(demo.habits),
+        db.habitLogs.bulkPut(demo.habitLogs),
+        db.transactions.bulkPut(demo.transactions),
+        db.recurringTransactions.bulkPut(demo.recurringTransactions),
+        db.budgets.bulkPut(demo.budgets),
+        db.journalEntries.bulkPut(demo.journalEntries),
+        db.goals.bulkPut(demo.goals),
+        db.projects.bulkPut(demo.projects),
+        db.reminders.bulkPut(demo.reminders),
+      ]);
+      return true;
+    }
+  );
+}
+
+export async function clearDemoData(): Promise<void> {
+  const tables = [
+    db.events,
+    db.tasks,
+    db.subjects,
+    db.studySessions,
+    db.habits,
+    db.habitLogs,
+    db.transactions,
+    db.recurringTransactions,
+    db.budgets,
+    db.journalEntries,
+    db.goals,
+    db.projects,
+    db.reminders,
+  ];
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(
+      tables.map((tbl) => tbl.where('id').startsWith(DEMO_ID_PREFIX).delete())
+    );
+    await Promise.all([
+      db.habitLogs.filter((l) => l.habitId.startsWith(DEMO_ID_PREFIX)).delete(),
+      db.studySessions.filter((s) => s.subjectId.startsWith(DEMO_ID_PREFIX)).delete(),
+      db.transactions
+        .filter((tx) => Boolean(tx.recurringRuleId?.startsWith(DEMO_ID_PREFIX)))
+        .delete(),
+      db.tasks
+        .filter((t) => Boolean(t.linkedEventId?.startsWith(DEMO_ID_PREFIX)))
+        .modify({ linkedEventId: undefined }),
+      db.projects
+        .filter((p) => Boolean(p.goalId?.startsWith(DEMO_ID_PREFIX)))
+        .modify({ goalId: undefined }),
+    ]);
+  });
 }
 
 export async function exportAllData(): Promise<BackupPayload> {

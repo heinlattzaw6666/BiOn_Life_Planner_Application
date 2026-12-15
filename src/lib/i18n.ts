@@ -42,6 +42,12 @@ export interface Translations {
     addCustomCategoryOption: string;
     customCategoryPlaceholder: string;
     addCategoryBtn: string;
+    deleteCategory: string;
+    savedCustomCategories: string;
+    tryDemo: string;
+    clearDemo: string;
+    tryDemoTitle: string;
+    clearDemoTitle: string;
   };
   nav: {
     dashboard: { label: string; mobileLabel: string };
@@ -787,6 +793,12 @@ const en: Translations = {
     addCustomCategoryOption: '+ Add custom category...',
     customCategoryPlaceholder: 'e.g. Tax, Medical, Club...',
     addCategoryBtn: 'Add',
+    deleteCategory: 'Delete custom category',
+    savedCustomCategories: 'Saved custom',
+    tryDemo: 'Try Demo',
+    clearDemo: 'Clear Demo',
+    tryDemoTitle: 'Load sample data to preview all features',
+    clearDemoTitle: 'Remove sample demo data',
   },
   nav: {
     dashboard: { label: 'Dashboard', mobileLabel: 'Home' },
@@ -1546,6 +1558,12 @@ const my: Translations = {
     addCustomCategoryOption: '+ အမျိုးအစားအသစ် ထည့်မည်...',
     customCategoryPlaceholder: 'ဥပမာ - အခွန် (Tax), ဆေးဖိုး...',
     addCategoryBtn: 'ထည့်မည်',
+    deleteCategory: 'ကိုယ်ပိုင် Category ဖျက်မည်',
+    savedCustomCategories: 'သိမ်းထားသော Category များ',
+    tryDemo: 'Try Demo',
+    clearDemo: 'Clear Demo',
+    tryDemoTitle: 'App လုပ်ဆောင်ချက်များ စမ်းကြည့်ရန် နမူနာဒေတာ ထည့်မည်',
+    clearDemoTitle: 'နမူနာ Demo ဒေတာများ ပြန်ဖျက်မည်',
   },
   nav: {
     dashboard: { label: 'ပင်မစာမျက်နှာ', mobileLabel: 'ပင်မ' },
@@ -2303,6 +2321,12 @@ const ja: Translations = {
     addCustomCategoryOption: '+ カスタムカテゴリを追加...',
     customCategoryPlaceholder: '例: 税金, 医療費, サークル...',
     addCategoryBtn: '追加',
+    deleteCategory: 'カスタムカテゴリを削除',
+    savedCustomCategories: '保存済みカスタム',
+    tryDemo: 'Try Demo',
+    clearDemo: 'Clear Demo',
+    tryDemoTitle: 'サンプルデータを読み込んで機能を試す',
+    clearDemoTitle: 'サンプルデータを削除する',
   },
   nav: {
     dashboard: { label: 'ダッシュボード', mobileLabel: 'ホーム' },

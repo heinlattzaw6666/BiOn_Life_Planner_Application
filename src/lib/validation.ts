@@ -18,7 +18,18 @@ export const eventInputSchema = z
   .refine((data) => data.endDate >= data.startDate, {
     message: 'End date must be on or after start date',
     path: ['endDate'],
-  });
+  })
+  .refine(
+    (data) => {
+      if (data.isAllDay || data.endDate !== data.startDate) return true;
+      if (!data.startTime || !data.endTime) return true;
+      return data.endTime >= data.startTime;
+    },
+    {
+      message: 'End time must be on or after start time',
+      path: ['endTime'],
+    }
+  );
 
 export const reminderInputSchema = z.object({
   title: z.string().trim().min(1, 'Reminder title is required').max(120, 'Title is too long'),

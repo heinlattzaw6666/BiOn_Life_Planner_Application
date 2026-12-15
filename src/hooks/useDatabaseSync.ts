@@ -55,13 +55,37 @@ export function useDatabaseSync() {
 
   const currentSettings = settings ?? DEFAULT_SETTINGS;
   const todayInTimezone = getTodayDateString(currentSettings.timezone);
+  const [liveDate, setLiveDate] = useState<string>(() => todayInTimezone);
+
+  useEffect(() => {
+    const syncDate = () => {
+      const nextDate = getTodayDateString(currentSettings.timezone);
+      setLiveDate((prev) => (prev === nextDate ? prev : nextDate));
+    };
+
+    syncDate();
+    const interval = window.setInterval(syncDate, 30_000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncDate();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', syncDate);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', syncDate);
+    };
+  }, [currentSettings.timezone]);
 
   useEffect(() => {
     if (!isReady) return;
     void syncRecurringTransactions(todayInTimezone).catch((err) => {
       console.error('Failed to sync recurring transactions:', err);
     });
-  }, [isReady, todayInTimezone]);
+  }, [isReady, todayInTimezone, liveDate]);
 
   useEffect(() => {
     applyThemeToDocument(currentSettings.theme);

@@ -104,15 +104,21 @@ export function buildEventIcs(event: CalendarEvent): string {
   ];
 
   if (event.isAllDay) {
+    const validEndDate = event.endDate >= event.startDate ? event.endDate : event.startDate;
     lines.push(`DTSTART;VALUE=DATE:${formatDateOnly(event.startDate)}`);
-    lines.push(`DTEND;VALUE=DATE:${formatDateOnly(addOneDay(event.endDate))}`);
+    lines.push(`DTEND;VALUE=DATE:${formatDateOnly(addOneDay(validEndDate))}`);
   } else {
     const startTime = event.startTime || '09:00';
-    const endTime = event.endTime || addMinutesToDateAndTime(event.startDate, startTime, 60).time;
-    const endDate =
-      event.endDate >= event.startDate && (!event.endTime || endTime > startTime || event.endDate > event.startDate)
-        ? event.endDate
-        : addMinutesToDateAndTime(event.startDate, startTime, 60).date;
+    const fallbackEnd = addMinutesToDateAndTime(event.startDate, startTime, 60);
+    let endDate = event.endDate >= event.startDate ? event.endDate : event.startDate;
+    let endTime = event.endTime || fallbackEnd.time;
+    if (!event.endTime && endDate === event.startDate && fallbackEnd.date > event.startDate) {
+      endDate = fallbackEnd.date;
+    }
+    if (endDate === event.startDate && endTime < startTime) {
+      endDate = fallbackEnd.date;
+      endTime = fallbackEnd.time;
+    }
     lines.push(`DTSTART:${formatLocalDateTime(event.startDate, startTime)}`);
     lines.push(`DTEND:${formatLocalDateTime(endDate, endTime)}`);
   }

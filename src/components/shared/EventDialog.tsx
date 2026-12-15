@@ -246,6 +246,9 @@ export function EventDialog({
             <div>
               <Label htmlFor="ev-end-time">{t.eventDialog.endTime}</Label>
               <Input id="ev-end-time" type="time" {...form.register('endTime')} />
+              {form.formState.errors.endTime ? (
+                <p className="mt-1 text-xs text-red-500">{form.formState.errors.endTime.message}</p>
+              ) : null}
             </div>
           </div>
         ) : null}

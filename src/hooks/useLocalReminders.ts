@@ -8,7 +8,7 @@ import {
 import { useLiveQuery } from '@/src/hooks/useLiveQuery';
 import { doesReminderMatchDate, expandEventsForRange } from '@/src/lib/calendarUtils';
 import { getTranslations, translateCategory } from '@/src/lib/i18n';
-import { getTodayDateString } from '@/src/lib/utils';
+import { getAddDaysDateString, getTodayDateString } from '@/src/lib/utils';
 import type {
   AppSettings,
   CalendarEvent,
@@ -99,6 +99,14 @@ function parseMinutes(timeStr?: string): number | null {
   return h * 60 + m;
 }
 
+function diffDaysYmd(fromYmd: string, toYmd: string): number {
+  const [fy, fm, fd] = fromYmd.split('-').map(Number);
+  const [ty, tm, td] = toYmd.split('-').map(Number);
+  const fromMs = Date.UTC(fy, fm - 1, fd);
+  const toMs = Date.UTC(ty, tm - 1, td);
+  return Math.round((toMs - fromMs) / 86_400_000);
+}
+
 export function useLocalReminders(settings: AppSettings) {
   const [activeReminders, setActiveReminders] = React.useState<InAppReminder[]>([]);
   const notifiedKeysRef = React.useRef<Set<string>>(new Set());
@@ -175,7 +183,7 @@ export function useLocalReminders(settings: AppSettings) {
       const triggerNotification = (
         key: string,
         item: InAppReminder,
-        options?: { sound?: boolean; tag?: string }
+        options?: { sound?: boolean; tag?: string; replacePrefix?: string }
       ) => {
         if (notifiedKeysRef.current.has(key)) return;
         notifiedKeysRef.current.add(key);
@@ -185,7 +193,13 @@ export function useLocalReminders(settings: AppSettings) {
         }
         sendDeviceNotification(item.title, item.detail, options?.tag ?? key);
         setActiveReminders((prev) => {
-          const deduped = prev.filter((existing) => existing.id !== item.id);
+          const deduped = prev.filter((existing) => {
+            if (existing.id === item.id) return false;
+            if (options?.replacePrefix && existing.id.startsWith(options.replacePrefix)) {
+              return false;
+            }
+            return true;
+          });
           return [item, ...deduped].slice(0, 4);
         });
       };
@@ -242,32 +256,49 @@ export function useLocalReminders(settings: AppSettings) {
         }
       }
 
-      // 2. Calendar Event reminders (with optional custom reminderMessage)
-      const todaysExpandedEvents = expandEventsForRange(events, today, today).get(today) ?? [];
-      for (const { event: ev } of todaysExpandedEvents) {
-        if (ev.reminderMinutes === null || ev.isAllDay || !ev.startTime) continue;
-        const evMins = parseMinutes(ev.startTime);
-        if (evMins === null) continue;
-        const diff = evMins - minutesOfDay;
-        if (diff >= 0 && diff <= ev.reminderMinutes) {
-          const defaultDetail = `${t.reminders.startsAt} ${ev.startTime} · ${translateCategory(
-            settings.language,
-            ev.category
-          )}`;
-          const detail = ev.reminderMessage?.trim()
-            ? `${ev.reminderMessage.trim()} (${ev.startTime})`
-            : defaultDetail;
-          triggerNotification(
-            `ev-${ev.id}-${today}`,
-            {
-              id: `ev-${ev.id}-${today}`,
-              title: ev.title,
-              detail,
-              timeLabel: ev.startTime,
-              source: 'event',
-            },
-            { sound: true, tag: `bion-ev-${ev.id}-${today}` }
-          );
+      // 2. Calendar Event reminders (look ahead up to 7 days for 1-day-before & cross-midnight reminders)
+      const lookaheadEnd = getAddDaysDateString(today, 7);
+      const upcomingEventsByDate = expandEventsForRange(events, today, lookaheadEnd);
+      for (const [occurrenceDate, occurrences] of upcomingEventsByDate.entries()) {
+        const dayOffset = diffDaysYmd(today, occurrenceDate);
+        if (dayOffset < 0) continue;
+
+        for (const { event: ev } of occurrences) {
+          if (ev.reminderMinutes === null || ev.isAllDay || !ev.startTime) continue;
+          const evMins = parseMinutes(ev.startTime);
+          if (evMins === null) continue;
+
+          const minutesUntilStart = dayOffset * 1440 + evMins - minutesOfDay;
+          if (minutesUntilStart >= 0 && minutesUntilStart <= ev.reminderMinutes) {
+            const schedulePrefix = `ev-${ev.id}-${occurrenceDate}-`;
+            const key = `${schedulePrefix}${ev.startTime}-${ev.reminderMinutes}`;
+            const timeText =
+              dayOffset === 0 ? ev.startTime : `${occurrenceDate} ${ev.startTime}`;
+            const catLabel = translateCategory(settings.language, ev.category);
+            const defaultDetail =
+              dayOffset === 0
+                ? `${t.reminders.startsAt} ${ev.startTime} · ${catLabel}`
+                : `${occurrenceDate} · ${t.reminders.startsAt} ${ev.startTime} · ${catLabel}`;
+            const detail = ev.reminderMessage?.trim()
+              ? `${ev.reminderMessage.trim()} (${timeText})`
+              : defaultDetail;
+
+            triggerNotification(
+              key,
+              {
+                id: key,
+                title: ev.title,
+                detail,
+                timeLabel: timeText,
+                source: 'event',
+              },
+              {
+                sound: true,
+                tag: `bion-ev-${ev.id}-${occurrenceDate}`,
+                replacePrefix: schedulePrefix,
+              }
+            );
+          }
         }
       }
 
@@ -278,16 +309,22 @@ export function useLocalReminders(settings: AppSettings) {
         if (taskMins === null) continue;
         const diff = taskMins - minutesOfDay;
         if (diff >= 0 && diff <= 15) {
+          const schedulePrefix = `task-${task.id}-${today}-`;
+          const key = `${schedulePrefix}${task.dueTime}`;
           triggerNotification(
-            `task-${task.id}-${today}`,
+            key,
             {
-              id: `task-${task.id}-${today}`,
+              id: key,
               title: `${t.reminders.taskDuePrefix} ${task.title}`,
               detail: `${t.reminders.dueAt} ${task.dueTime} · ${t.priorities[task.priority]} ${t.reminders.prioritySuffix}`,
               timeLabel: task.dueTime,
               source: 'task',
             },
-            { sound: false, tag: `bion-task-${task.id}-${today}` }
+            {
+              sound: false,
+              tag: `bion-task-${task.id}-${today}`,
+              replacePrefix: schedulePrefix,
+            }
           );
         }
       }
@@ -295,7 +332,19 @@ export function useLocalReminders(settings: AppSettings) {
 
     checkReminders();
     const interval = window.setInterval(checkReminders, 15000);
-    return () => window.clearInterval(interval);
+    const handleFocus = () => checkReminders();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkReminders();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [
     events,
     tasks,
