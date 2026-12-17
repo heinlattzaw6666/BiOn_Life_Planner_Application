@@ -12,6 +12,8 @@ import type {
   Project,
   RecurringTransaction,
   RecurringTransactionFrequency,
+  SavingEntry,
+  SavingsGoal,
   StudySession,
   Subject,
   TaskItem,
@@ -31,6 +33,8 @@ import {
   projectInputSchema,
   recurringTransactionInputSchema,
   reminderInputSchema,
+  savingEntryInputSchema,
+  savingsGoalInputSchema,
   settingsPatchSchema,
   studySessionInputSchema,
   subjectInputSchema,
@@ -45,6 +49,8 @@ import {
   type ProjectInput,
   type RecurringTransactionInput,
   type ReminderInput,
+  type SavingEntryInput,
+  type SavingsGoalInput,
   type SettingsPatch,
   type StudySessionInput,
   type SubjectInput,
@@ -76,6 +82,8 @@ export class MyLifeDatabase extends Dexie {
   transactions!: Table<Transaction, string>;
   recurringTransactions!: Table<RecurringTransaction, string>;
   budgets!: Table<Budget, string>;
+  savingsGoals!: Table<SavingsGoal, string>;
+  savingEntries!: Table<SavingEntry, string>;
   journalEntries!: Table<JournalEntry, string>;
   goals!: Table<Goal, string>;
   projects!: Table<Project, string>;
@@ -129,6 +137,26 @@ export class MyLifeDatabase extends Dexie {
       transactions: 'id, type, category, date, recurringRuleId, createdAt',
       recurringTransactions: 'id, type, frequency, enabled, nextDueDate, createdAt',
       budgets: 'id, month, category, [month+category], createdAt',
+      journalEntries: 'id, date, mood, createdAt',
+      goals: 'id, category, status, targetDate, createdAt',
+      projects: 'id, goalId, status, targetDate, createdAt',
+      reminders: 'id, date, time, enabled, completed, recurrence, createdAt',
+      settings: 'id',
+    });
+
+    // Schema v4: Add standalone Savings Goals and Saving Entries tables
+    this.version(4).stores({
+      events: 'id, category, startDate, endDate, recurrence, createdAt',
+      tasks: 'id, status, priority, category, dueDate, linkedEventId, createdAt',
+      subjects: 'id, name, archived, createdAt',
+      studySessions: 'id, subjectId, date, mode, createdAt',
+      habits: 'id, category, targetFrequency, archived, createdAt',
+      habitLogs: 'id, habitId, date, completed, [habitId+date], createdAt',
+      transactions: 'id, type, category, date, recurringRuleId, createdAt',
+      recurringTransactions: 'id, type, frequency, enabled, nextDueDate, createdAt',
+      budgets: 'id, month, category, [month+category], createdAt',
+      savingsGoals: 'id, archived, createdAt',
+      savingEntries: 'id, goalId, type, date, createdAt',
       journalEntries: 'id, date, mood, createdAt',
       goals: 'id, category, status, targetDate, createdAt',
       projects: 'id, goalId, status, targetDate, createdAt',
@@ -794,6 +822,189 @@ export async function deleteBudget(id: string): Promise<void> {
   await db.budgets.delete(id);
 }
 
+export async function createSavingsGoal(
+  input: SavingsGoalInput,
+  initialDateYmd?: string
+): Promise<SavingsGoal> {
+  const validated = savingsGoalInputSchema.parse(input);
+  const now = new Date().toISOString();
+  const settings = (await db.settings.get('app-settings')) ?? DEFAULT_SETTINGS;
+  const entryDate = initialDateYmd ?? getTodayDateString(settings.timezone);
+
+  const record: SavingsGoal = {
+    id: generateId(),
+    name: validated.name,
+    targetAmount: validated.targetAmount,
+    color: validated.color,
+    notes: validated.notes?.trim() || undefined,
+    archived: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.transaction('rw', [db.savingsGoals, db.savingEntries], async () => {
+    await db.savingsGoals.add(record);
+    if (validated.initialAmount && validated.initialAmount > 0) {
+      await db.savingEntries.add({
+        id: generateId(),
+        goalId: record.id,
+        type: 'deposit',
+        amount: validated.initialAmount,
+        date: entryDate,
+        note: validated.notes?.trim() || undefined,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  });
+
+  return record;
+}
+
+export async function updateSavingsGoal(
+  id: string,
+  input: Omit<SavingsGoalInput, 'initialAmount'>
+): Promise<SavingsGoal> {
+  const validated = savingsGoalInputSchema.omit({ initialAmount: true }).parse(input);
+  return db.transaction('rw', db.savingsGoals, async () => {
+    const existing = await db.savingsGoals.get(id);
+    if (!existing) {
+      throw new Error('Savings goal not found');
+    }
+    const updated: SavingsGoal = {
+      ...existing,
+      name: validated.name,
+      targetAmount: validated.targetAmount,
+      color: validated.color,
+      notes: validated.notes?.trim() || undefined,
+      updatedAt: new Date().toISOString(),
+    };
+    await db.savingsGoals.put(updated);
+    return updated;
+  });
+}
+
+export async function deleteSavingsGoal(id: string): Promise<void> {
+  await db.transaction('rw', [db.savingsGoals, db.savingEntries], async () => {
+    await db.savingEntries.where('goalId').equals(id).delete();
+    await db.savingsGoals.delete(id);
+  });
+}
+
+export async function createSavingEntry(input: SavingEntryInput): Promise<SavingEntry> {
+  const validated = savingEntryInputSchema.parse(input);
+  const now = new Date().toISOString();
+
+  return db.transaction('rw', [db.savingsGoals, db.savingEntries], async () => {
+    const goal = await db.savingsGoals.get(validated.goalId);
+    if (!goal) {
+      throw new Error('Savings goal not found');
+    }
+
+    if (validated.type === 'withdraw') {
+      const existingEntries = await db.savingEntries
+        .where('goalId')
+        .equals(validated.goalId)
+        .toArray();
+      const currentBalance = existingEntries.reduce(
+        (sum, entry) => (entry.type === 'deposit' ? sum + entry.amount : sum - entry.amount),
+        0
+      );
+      if (validated.amount > currentBalance) {
+        throw new Error('Insufficient balance in selected savings goal');
+      }
+    }
+
+    const record: SavingEntry = {
+      id: generateId(),
+      goalId: validated.goalId,
+      type: validated.type,
+      amount: validated.amount,
+      date: validated.date,
+      note: validated.note?.trim() || undefined,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.savingEntries.add(record);
+    return record;
+  });
+}
+
+export async function updateSavingEntry(
+  id: string,
+  input: SavingEntryInput
+): Promise<SavingEntry> {
+  const validated = savingEntryInputSchema.parse(input);
+  return db.transaction('rw', [db.savingsGoals, db.savingEntries], async () => {
+    const existing = await db.savingEntries.get(id);
+    if (!existing) {
+      throw new Error('Saving entry not found');
+    }
+    const goal = await db.savingsGoals.get(validated.goalId);
+    if (!goal) {
+      throw new Error('Savings goal not found');
+    }
+
+    const updated: SavingEntry = {
+      ...existing,
+      goalId: validated.goalId,
+      type: validated.type,
+      amount: validated.amount,
+      date: validated.date,
+      note: validated.note?.trim() || undefined,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const affectedGoalIds = Array.from(new Set([existing.goalId, validated.goalId]));
+    for (const affectedGoalId of affectedGoalIds) {
+      const entries = await db.savingEntries.where('goalId').equals(affectedGoalId).toArray();
+      let balance = 0;
+      for (const entry of entries) {
+        if (entry.id === id) continue;
+        balance += entry.type === 'deposit' ? entry.amount : -entry.amount;
+      }
+      if (updated.goalId === affectedGoalId) {
+        balance += updated.type === 'deposit' ? updated.amount : -updated.amount;
+      }
+      if (balance < 0) {
+        if (affectedGoalId === validated.goalId && validated.type === 'withdraw') {
+          throw new Error('Insufficient balance in selected savings goal');
+        }
+        throw new Error(
+          'Cannot reduce or move deposit because existing withdrawals exceed the remaining balance'
+        );
+      }
+    }
+
+    await db.savingEntries.put(updated);
+    return updated;
+  });
+}
+
+export async function deleteSavingEntry(id: string): Promise<void> {
+  await db.transaction('rw', db.savingEntries, async () => {
+    const existing = await db.savingEntries.get(id);
+    if (!existing) return;
+
+    if (existing.type === 'deposit') {
+      const goalEntries = await db.savingEntries.where('goalId').equals(existing.goalId).toArray();
+      const remainingBalance = goalEntries
+        .filter((entry) => entry.id !== id)
+        .reduce(
+          (sum, entry) => (entry.type === 'deposit' ? sum + entry.amount : sum - entry.amount),
+          0
+        );
+      if (remainingBalance < 0) {
+        throw new Error(
+          'Cannot delete deposit because existing withdrawals exceed the remaining balance'
+        );
+      }
+    }
+
+    await db.savingEntries.delete(id);
+  });
+}
+
 export async function saveJournalEntry(input: JournalEntryInput): Promise<JournalEntry> {
   const validated = journalEntryInputSchema.parse(input);
   const now = new Date().toISOString();
@@ -1179,6 +1390,8 @@ export async function clearAllUserData(): Promise<void> {
       db.transactions,
       db.recurringTransactions,
       db.budgets,
+      db.savingsGoals,
+      db.savingEntries,
       db.journalEntries,
       db.goals,
       db.projects,
@@ -1195,6 +1408,8 @@ export async function clearAllUserData(): Promise<void> {
         db.transactions.clear(),
         db.recurringTransactions.clear(),
         db.budgets.clear(),
+        db.savingsGoals.clear(),
+        db.savingEntries.clear(),
         db.journalEntries.clear(),
         db.goals.clear(),
         db.projects.clear(),
@@ -1218,6 +1433,8 @@ export async function getWorkspaceDataState(): Promise<{
     db.transactions,
     db.recurringTransactions,
     db.budgets,
+    db.savingsGoals,
+    db.savingEntries,
     db.journalEntries,
     db.goals,
     db.projects,
@@ -1248,6 +1465,8 @@ export async function loadDemoData(settings?: AppSettings): Promise<boolean> {
       db.transactions,
       db.recurringTransactions,
       db.budgets,
+      db.savingsGoals,
+      db.savingEntries,
       db.journalEntries,
       db.goals,
       db.projects,
@@ -1264,6 +1483,8 @@ export async function loadDemoData(settings?: AppSettings): Promise<boolean> {
         db.transactions.count(),
         db.recurringTransactions.count(),
         db.budgets.count(),
+        db.savingsGoals.count(),
+        db.savingEntries.count(),
         db.journalEntries.count(),
         db.goals.count(),
         db.projects.count(),
@@ -1285,6 +1506,8 @@ export async function loadDemoData(settings?: AppSettings): Promise<boolean> {
         db.transactions.bulkPut(demo.transactions),
         db.recurringTransactions.bulkPut(demo.recurringTransactions),
         db.budgets.bulkPut(demo.budgets),
+        db.savingsGoals.bulkPut(demo.savingsGoals),
+        db.savingEntries.bulkPut(demo.savingEntries),
         db.journalEntries.bulkPut(demo.journalEntries),
         db.goals.bulkPut(demo.goals),
         db.projects.bulkPut(demo.projects),
@@ -1306,6 +1529,8 @@ export async function clearDemoData(): Promise<void> {
     db.transactions,
     db.recurringTransactions,
     db.budgets,
+    db.savingsGoals,
+    db.savingEntries,
     db.journalEntries,
     db.goals,
     db.projects,
@@ -1318,6 +1543,7 @@ export async function clearDemoData(): Promise<void> {
     await Promise.all([
       db.habitLogs.filter((l) => l.habitId.startsWith(DEMO_ID_PREFIX)).delete(),
       db.studySessions.filter((s) => s.subjectId.startsWith(DEMO_ID_PREFIX)).delete(),
+      db.savingEntries.filter((e) => e.goalId.startsWith(DEMO_ID_PREFIX)).delete(),
       db.transactions
         .filter((tx) => Boolean(tx.recurringRuleId?.startsWith(DEMO_ID_PREFIX)))
         .delete(),
@@ -1342,6 +1568,8 @@ export async function exportAllData(): Promise<BackupPayload> {
     transactions,
     recurringTransactions,
     budgets,
+    savingsGoals,
+    savingEntries,
     journalEntries,
     goals,
     projects,
@@ -1357,6 +1585,8 @@ export async function exportAllData(): Promise<BackupPayload> {
     db.transactions.toArray(),
     db.recurringTransactions.toArray(),
     db.budgets.toArray(),
+    db.savingsGoals.toArray(),
+    db.savingEntries.toArray(),
     db.journalEntries.toArray(),
     db.goals.toArray(),
     db.projects.toArray(),
@@ -1378,6 +1608,8 @@ export async function exportAllData(): Promise<BackupPayload> {
       transactions,
       recurringTransactions,
       budgets,
+      savingsGoals,
+      savingEntries,
       journalEntries,
       goals,
       projects,
@@ -1395,6 +1627,8 @@ export async function restoreBackupData(
   const d = validated.data;
   const reminders = d.reminders ?? [];
   const recurringTransactions = d.recurringTransactions ?? [];
+  const savingsGoals = d.savingsGoals ?? [];
+  const savingEntries = d.savingEntries ?? [];
 
   await db.transaction(
     'rw',
@@ -1408,6 +1642,8 @@ export async function restoreBackupData(
       db.transactions,
       db.recurringTransactions,
       db.budgets,
+      db.savingsGoals,
+      db.savingEntries,
       db.journalEntries,
       db.goals,
       db.projects,
@@ -1426,11 +1662,34 @@ export async function restoreBackupData(
           db.transactions.clear(),
           db.recurringTransactions.clear(),
           db.budgets.clear(),
+          db.savingsGoals.clear(),
+          db.savingEntries.clear(),
           db.journalEntries.clear(),
           db.goals.clear(),
           db.projects.clear(),
           db.reminders.clear(),
         ]);
+      }
+
+      const mergedBudgetsMap = new Map<string, Budget>();
+      for (const b of d.budgets) {
+        mergedBudgetsMap.set(`${b.month}::${b.category.toLowerCase()}`, b);
+      }
+      const budgetsToPut = Array.from(mergedBudgetsMap.values());
+
+      if (mode === 'merge' && budgetsToPut.length > 0) {
+        const existingBudgets = await db.budgets.toArray();
+        const duplicateIdsToDelete = existingBudgets
+          .filter((existing) => {
+            const incoming = mergedBudgetsMap.get(
+              `${existing.month}::${existing.category.toLowerCase()}`
+            );
+            return incoming && incoming.id !== existing.id;
+          })
+          .map((b) => b.id);
+        if (duplicateIdsToDelete.length > 0) {
+          await db.budgets.bulkDelete(duplicateIdsToDelete);
+        }
       }
 
       await Promise.all([
@@ -1444,7 +1703,9 @@ export async function restoreBackupData(
         recurringTransactions.length
           ? db.recurringTransactions.bulkPut(recurringTransactions)
           : Promise.resolve(),
-        d.budgets.length ? db.budgets.bulkPut(d.budgets) : Promise.resolve(),
+        budgetsToPut.length ? db.budgets.bulkPut(budgetsToPut) : Promise.resolve(),
+        savingsGoals.length ? db.savingsGoals.bulkPut(savingsGoals) : Promise.resolve(),
+        savingEntries.length ? db.savingEntries.bulkPut(savingEntries) : Promise.resolve(),
         d.journalEntries.length ? db.journalEntries.bulkPut(d.journalEntries) : Promise.resolve(),
         d.goals.length ? db.goals.bulkPut(d.goals) : Promise.resolve(),
         d.projects.length ? db.projects.bulkPut(d.projects) : Promise.resolve(),

@@ -515,6 +515,44 @@ export interface Translations {
     enableRecurringLabel: string;
     deleteRecurringTitle: string;
     deleteRecurringDesc: string;
+    totalSavedLabel: string;
+    savedInMonthPrefix: string;
+    savingsGoalsTitle: string;
+    savingHistoryTitle: string;
+    newGoalBtn: string;
+    addSavingBtn: string;
+    noSavingsGoalsYet: string;
+    createFirstGoal: string;
+    noSavingHistoryYet: string;
+    addFirstSaving: string;
+    allGoalsOption: string;
+    targetPrefix: string;
+    noTargetLabel: string;
+    depositBtn: string;
+    withdrawBtn: string;
+    depositType: string;
+    withdrawType: string;
+    goalNameLabel: string;
+    goalNamePlaceholder: string;
+    targetAmountOptional: string;
+    initialAmountOptional: string;
+    colorLabel: string;
+    notesOptional: string;
+    newGoalTitle: string;
+    editGoalTitle: string;
+    deleteGoalTitle: string;
+    deleteGoalConfirmDesc: string;
+    newSavingTitle: string;
+    editSavingTitle: string;
+    selectGoalLabel: string;
+    amountLabel: string;
+    dateLabel: string;
+    noteOptional: string;
+    notePlaceholder: string;
+    insufficientBalance: string;
+    cannotReduceDepositBalance: string;
+    deleteEntryTitle: string;
+    deleteEntryConfirm: string;
   };
   habits: {
     title: string;
@@ -704,6 +742,7 @@ export interface Translations {
     statHabits: string;
     statTransactions: string;
     statRecurring: string;
+    statSavings: string;
     statJournal: string;
     statGoals: string;
     statProjects: string;
@@ -1271,6 +1310,47 @@ const en: Translations = {
     deleteRecurringTitle: 'Delete recurring rule?',
     deleteRecurringDesc:
       'Past logged transactions stay in your ledger, and future auto-entries will stop.',
+    totalSavedLabel: 'Total Saved',
+    savedInMonthPrefix: 'Saved in',
+    savingsGoalsTitle: 'Savings Goals',
+    savingHistoryTitle: 'Saving History',
+    newGoalBtn: 'New Goal',
+    addSavingBtn: 'Add Saving',
+    noSavingsGoalsYet:
+      'No savings goals yet. Create separate saving pots for emergencies, travel, or business capital.',
+    createFirstGoal: 'Create First Goal',
+    noSavingHistoryYet: 'No saving deposits or withdrawals recorded yet.',
+    addFirstSaving: 'Record First Saving',
+    allGoalsOption: 'All Goals',
+    targetPrefix: 'Target',
+    noTargetLabel: 'No target set',
+    depositBtn: '+ Save',
+    withdrawBtn: '- Withdraw',
+    depositType: 'Deposit',
+    withdrawType: 'Withdraw',
+    goalNameLabel: 'Goal Name',
+    goalNamePlaceholder: 'e.g., Emergency Fund / Travel Reserve',
+    targetAmountOptional: 'Target Amount (Optional)',
+    initialAmountOptional: 'Initial Saved Amount (Optional)',
+    colorLabel: 'Color',
+    notesOptional: 'Notes (Optional)',
+    newGoalTitle: 'New Savings Goal',
+    editGoalTitle: 'Edit Savings Goal',
+    deleteGoalTitle: 'Delete savings goal?',
+    deleteGoalConfirmDesc:
+      'This deletes the goal and all of its saving deposit/withdrawal history.',
+    newSavingTitle: 'Record Saving',
+    editSavingTitle: 'Edit Saving Entry',
+    selectGoalLabel: 'Savings Goal',
+    amountLabel: 'Amount',
+    dateLabel: 'Date',
+    noteOptional: 'Note (Optional)',
+    notePlaceholder: 'e.g., Monthly saving transfer / Bonus',
+    insufficientBalance: 'Withdrawal amount exceeds the current balance in this goal.',
+    cannotReduceDepositBalance:
+      'Cannot reduce or delete this deposit because existing withdrawals depend on its balance.',
+    deleteEntryTitle: 'Delete saving entry?',
+    deleteEntryConfirm: 'This will recalculate your savings goal balance.',
   },
   habits: {
     title: 'Habit Tracker',
@@ -1464,6 +1544,7 @@ const en: Translations = {
     statHabits: 'Habits',
     statTransactions: 'Transactions',
     statRecurring: 'Recurring Rules',
+    statSavings: 'Savings Goals',
     statJournal: 'Journal',
     statGoals: 'Goals',
     statProjects: 'Projects',
@@ -2036,6 +2117,47 @@ const my: Translations = {
     deleteRecurringTitle: 'ပုံသေစာရင်း ဖျက်မလား?',
     deleteRecurringDesc:
       'ယခင်သွင်းပြီးသား ငွေစာရင်းမှတ်တမ်းများ ဆက်ရှိနေမည်ဖြစ်ပြီး နောက်ထပ်အလိုအလျောက် ထည့်ခြင်းကိုသာ ရပ်တန့်ပါမည်။',
+    totalSavedLabel: 'စုစုပေါင်း စုငွေ',
+    savedInMonthPrefix: 'စုမိငွေ',
+    savingsGoalsTitle: 'ငွေစုပန်းတိုင်များ (Savings Goals)',
+    savingHistoryTitle: 'ငွေစု / ထုတ် မှတ်တမ်း',
+    newGoalBtn: 'ပန်းတိုင်အသစ်',
+    addSavingBtn: 'စုငွေထည့်',
+    noSavingsGoalsYet:
+      'ငွေစုပန်းတိုင် မရှိသေးပါ။ အရေးပေါ်ရန်ပုံငွေ၊ ခရီးစရိတ် သို့မဟုတ် လုပ်ငန်းရင်းနှီးငွေအတွက် သီးသန့်စုဘူးများ ဖန်တီးနိုင်ပါသည်။',
+    createFirstGoal: 'ပထမဆုံး ပန်းတိုင်ဖန်တီးမည်',
+    noSavingHistoryYet: 'စုငွေ ထည့်သွင်းခြင်း သို့မဟုတ် ထုတ်ယူခြင်း မှတ်တမ်း မရှိသေးပါ။',
+    addFirstSaving: 'ပထမဆုံး စုငွေထည့်မည်',
+    allGoalsOption: 'ပန်းတိုင်အားလုံး',
+    targetPrefix: 'ပစ်မှတ်',
+    noTargetLabel: 'ပစ်မှတ်မသတ်မှတ်ထား',
+    depositBtn: '+ စုမည်',
+    withdrawBtn: '- ထုတ်မည်',
+    depositType: 'စုငွေထည့်',
+    withdrawType: 'ပြန်ထုတ်',
+    goalNameLabel: 'ပန်းတိုင်အမည်',
+    goalNamePlaceholder: 'ဥပမာ - အရေးပေါ်ရန်ပုံငွေ / ခရီးစရိတ်',
+    targetAmountOptional: 'ပစ်မှတ်ပမာဏ (မထည့်လည်းရ)',
+    initialAmountOptional: 'ကနဦး စုငွေပမာဏ (မထည့်လည်းရ)',
+    colorLabel: 'အရောင်',
+    notesOptional: 'မှတ်ချက် (မထည့်လည်းရ)',
+    newGoalTitle: 'ငွေစုပန်းတိုင် အသစ်',
+    editGoalTitle: 'ငွေစုပန်းတိုင် ပြင်ဆင်ရန်',
+    deleteGoalTitle: 'ငွေစုပန်းတိုင် ဖျက်မလား?',
+    deleteGoalConfirmDesc:
+      'ဤပန်းတိုင်နှင့် ၎င်းနှင့်သက်ဆိုင်သော စုငွေထည့်/ထုတ် မှတ်တမ်းအားလုံး ဖျက်သိမ်းခံရပါမည်။',
+    newSavingTitle: 'စုငွေ မှတ်တမ်းသွင်းရန်',
+    editSavingTitle: 'စုငွေမှတ်တမ်း ပြင်ဆင်ရန်',
+    selectGoalLabel: 'ငွေစုပန်းတိုင်',
+    amountLabel: 'ပမာဏ',
+    dateLabel: 'ရက်စွဲ',
+    noteOptional: 'မှတ်ချက် (မထည့်လည်းရ)',
+    notePlaceholder: 'ဥပမာ - လစဉ်စုငွေ / အပိုဆုငွေ',
+    insufficientBalance: 'ထုတ်ယူလိုသော ပမာဏသည် ဤပန်းတိုင်ရှိ လက်ကျန်စုငွေထက် ကျော်လွန်နေပါသည်။',
+    cannotReduceDepositBalance:
+      'ဤစုငွေကို ပြန်ထုတ်ထားပြီးသား မှတ်တမ်းများ ရှိနေသဖြင့် ပမာဏလျှော့ချခြင်း သို့မဟုတ် ဖျက်သိမ်းခြင်း မပြုလုပ်နိုင်ပါ။',
+    deleteEntryTitle: 'စုငွေမှတ်တမ်း ဖျက်မလား?',
+    deleteEntryConfirm: 'ဤမှတ်တမ်းကိုဖျက်ပါက စုငွေပန်းတိုင် လက်ကျန်ကို ပြန်လည်တွက်ချက်ပါမည်။',
   },
   habits: {
     title: 'အလေ့အကျင့် မှတ်တမ်း',
@@ -2229,6 +2351,7 @@ const my: Translations = {
     statHabits: 'အလေ့အကျင့်',
     statTransactions: 'ငွေစာရင်း',
     statRecurring: 'ပုံသေစာရင်း',
+    statSavings: 'ငွေစုပန်းတိုင်',
     statJournal: 'မှတ်တမ်း',
     statGoals: 'ရည်မှန်းချက်',
     statProjects: 'ပရောဂျက်',
@@ -2799,6 +2922,46 @@ const ja: Translations = {
     deleteRecurringTitle: '定期取引のルールを削除しますか？',
     deleteRecurringDesc:
       'これまでに記録された過去の取引履歴は残り、今後の自動登録のみ停止されます。',
+    totalSavedLabel: '貯蓄合計',
+    savedInMonthPrefix: '今月の純貯蓄',
+    savingsGoalsTitle: '貯蓄目標',
+    savingHistoryTitle: '貯蓄・引き出し履歴',
+    newGoalBtn: '新しい目標',
+    addSavingBtn: '貯蓄を記録',
+    noSavingsGoalsYet:
+      '貯蓄目標がまだありません。緊急予備費、旅行資金、事業資金などの貯蓄枠を作成できます。',
+    createFirstGoal: '最初の目標を作成',
+    noSavingHistoryYet: '貯蓄の入金・引き出し履歴はまだありません。',
+    addFirstSaving: '最初の貯蓄を記録',
+    allGoalsOption: 'すべての目標',
+    targetPrefix: '目標',
+    noTargetLabel: '目標額未設定',
+    depositBtn: '+ 貯蓄',
+    withdrawBtn: '- 引き出す',
+    depositType: '入金',
+    withdrawType: '引き出し',
+    goalNameLabel: '目標名',
+    goalNamePlaceholder: '例: 緊急予備費 / 帰省・旅行資金',
+    targetAmountOptional: '目標金額 (任意)',
+    initialAmountOptional: '初期貯蓄額 (任意)',
+    colorLabel: 'カラー',
+    notesOptional: 'メモ (任意)',
+    newGoalTitle: '新しい貯蓄目標',
+    editGoalTitle: '貯蓄目標を編集',
+    deleteGoalTitle: '貯蓄目標を削除しますか？',
+    deleteGoalConfirmDesc: 'この目標と関連するすべての貯蓄・引き出し履歴が削除されます。',
+    newSavingTitle: '貯蓄を記録',
+    editSavingTitle: '貯蓄履歴を編集',
+    selectGoalLabel: '貯蓄目標',
+    amountLabel: '金額',
+    dateLabel: '日付',
+    noteOptional: 'メモ (任意)',
+    notePlaceholder: '例: 毎月の積立 / ボーナス',
+    insufficientBalance: '引き出し額がこの目標の現在残高を超えています。',
+    cannotReduceDepositBalance:
+      'すでに出金された履歴があるため、この入金額を減額または削除できません。',
+    deleteEntryTitle: '貯蓄履歴を削除しますか？',
+    deleteEntryConfirm: '削除すると貯蓄目標の残高が再計算されます。',
   },
   habits: {
     title: '習慣トラッカー',
@@ -2992,6 +3155,7 @@ const ja: Translations = {
     statHabits: '習慣',
     statTransactions: '収支',
     statRecurring: '定期取引',
+    statSavings: '貯蓄目標',
     statJournal: '日記',
     statGoals: '目標',
     statProjects: '案件',

@@ -63,7 +63,10 @@ export const taskInputSchema = z.object({
 
 export const transactionInputSchema = z.object({
   type: z.enum(['income', 'expense']),
-  amount: z.number().positive('Amount must be greater than 0').max(100000000),
+  amount: z
+    .number({ error: 'Amount must be greater than 0' })
+    .positive('Amount must be greater than 0')
+    .max(100000000),
   category: z.string().trim().min(1, 'Category is required').max(50, 'Category is too long'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date'),
   description: z.string().trim().min(1, 'Description is required').max(140),
@@ -71,7 +74,10 @@ export const transactionInputSchema = z.object({
 
 export const recurringTransactionInputSchema = z.object({
   type: z.enum(['income', 'expense']),
-  amount: z.number().positive('Amount must be greater than 0').max(100000000),
+  amount: z
+    .number({ error: 'Amount must be greater than 0' })
+    .positive('Amount must be greater than 0')
+    .max(100000000),
   category: z.string().trim().min(1, 'Category is required').max(50, 'Category is too long'),
   description: z.string().trim().min(1, 'Description is required').max(140),
   frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
@@ -133,7 +139,37 @@ export const journalEntryInputSchema = z.object({
 export const budgetInputSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/, 'Invalid month format'),
   category: z.string().trim().min(1, 'Category is required').max(50, 'Category is too long'),
-  limitAmount: z.number().positive('Budget limit must be greater than 0').max(100000000),
+  limitAmount: z
+    .number({ error: 'Budget limit must be greater than 0' })
+    .positive('Budget limit must be greater than 0')
+    .max(100000000),
+});
+
+export const savingsGoalInputSchema = z.object({
+  name: z.string().trim().min(1, 'Savings goal name is required').max(80, 'Name is too long'),
+  targetAmount: z
+    .number({ error: 'Target amount must be greater than 0' })
+    .positive('Target amount must be greater than 0')
+    .max(1000000000)
+    .optional(),
+  initialAmount: z
+    .number({ error: 'Initial amount must be 0 or greater' })
+    .nonnegative()
+    .max(1000000000)
+    .optional(),
+  color: z.string().min(4).max(20),
+  notes: z.string().max(300).optional(),
+});
+
+export const savingEntryInputSchema = z.object({
+  goalId: z.string().min(1, 'Please select a savings goal'),
+  type: z.enum(['deposit', 'withdraw']),
+  amount: z
+    .number({ error: 'Amount must be greater than 0' })
+    .positive('Amount must be greater than 0')
+    .max(1000000000),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date'),
+  note: z.string().max(160).optional(),
 });
 
 export const subjectInputSchema = z.object({
@@ -193,6 +229,8 @@ export type RecurringTransactionInput = z.infer<typeof recurringTransactionInput
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
 export type JournalEntryInput = z.infer<typeof journalEntryInputSchema>;
 export type BudgetInput = z.infer<typeof budgetInputSchema>;
+export type SavingsGoalInput = z.infer<typeof savingsGoalInputSchema>;
+export type SavingEntryInput = z.infer<typeof savingEntryInputSchema>;
 export type SubjectInput = z.infer<typeof subjectInputSchema>;
 export type StudySessionInput = z.infer<typeof studySessionInputSchema>;
 export type HabitInput = z.infer<typeof habitInputSchema>;
@@ -324,6 +362,28 @@ const backupBudgetSchema = z.object({
   createdAt: z.string(),
 });
 
+const backupSavingsGoalSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(80),
+  targetAmount: z.number().positive().max(1000000000).optional(),
+  color: z.string().min(4).max(20),
+  notes: z.string().max(300).optional(),
+  archived: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+const backupSavingEntrySchema = z.object({
+  id: z.string().min(1),
+  goalId: z.string().min(1),
+  type: z.enum(['deposit', 'withdraw']),
+  amount: z.number().positive().max(1000000000),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: z.string().max(160).optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
 const backupJournalEntrySchema = z.object({
   id: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -397,6 +457,8 @@ export const backupPayloadSchema = z.object({
     transactions: z.array(backupTransactionSchema),
     recurringTransactions: z.array(backupRecurringTransactionSchema).optional().default([]),
     budgets: z.array(backupBudgetSchema),
+    savingsGoals: z.array(backupSavingsGoalSchema).optional().default([]),
+    savingEntries: z.array(backupSavingEntrySchema).optional().default([]),
     journalEntries: z.array(backupJournalEntrySchema),
     goals: z.array(backupGoalSchema),
     projects: z.array(backupProjectSchema),

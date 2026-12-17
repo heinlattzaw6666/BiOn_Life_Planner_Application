@@ -455,6 +455,11 @@ export function QuickAddDialog({ settings }: QuickAddDialogProps) {
             <div>
               <Label htmlFor="quick-tx-date">{t.quickAdd.date}</Label>
               <Input id="quick-tx-date" type="date" {...txForm.register('date')} />
+              {txForm.formState.errors.date ? (
+                <p className="mt-1 text-xs text-red-500">
+                  {txForm.formState.errors.date.message}
+                </p>
+              ) : null}
             </div>
           </div>
 

@@ -1021,6 +1021,13 @@ export function SettingsView({ settings }: SettingsViewProps) {
                   </span>
                 </div>
                 <div>
+                  <span className="text-slate-500">{t.settings.statSavings}:</span>{' '}
+                  <span className="font-semibold">
+                    {readyPayload.data.savingsGoals?.length ?? 0} /{' '}
+                    {readyPayload.data.savingEntries?.length ?? 0}
+                  </span>
+                </div>
+                <div>
                   <span className="text-slate-500">{t.settings.statJournal}:</span>{' '}
                   <span className="font-semibold">{readyPayload.data.journalEntries.length}</span>
                 </div>

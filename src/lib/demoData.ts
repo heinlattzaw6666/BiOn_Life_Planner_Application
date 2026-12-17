@@ -16,6 +16,8 @@ import type {
   JournalEntry,
   Project,
   RecurringTransaction,
+  SavingEntry,
+  SavingsGoal,
   StudySession,
   Subject,
   TaskItem,
@@ -34,6 +36,8 @@ export interface DemoDataset {
   transactions: Transaction[];
   recurringTransactions: RecurringTransaction[];
   budgets: Budget[];
+  savingsGoals: SavingsGoal[];
+  savingEntries: SavingEntry[];
   journalEntries: JournalEntry[];
   goals: Goal[];
   projects: Project[];
@@ -782,6 +786,159 @@ export function buildDemoDataset(settings: AppSettings): DemoDataset {
     },
   ];
 
+  const savingsGoals: SavingsGoal[] = [
+    {
+      id: `${DEMO_ID_PREFIX}savgoal-1`,
+      name: pick(lang, {
+        en: 'Emergency Living Fund',
+        my: 'အရေးပေါ်သုံး စုငွေ',
+        ja: '緊急生活防衛資金',
+      }),
+      targetAmount: amounts.rent * 3,
+      color: '#10b981',
+      notes: pick(lang, {
+        en: '3 months of rent & essentials reserve',
+        my: '၃ လစာ အခန်းခနှင့် နေထိုင်စရိတ် အရန်ငွေ',
+        ja: '家賃・生活費3ヶ月分の安心リザーブ',
+      }),
+      archived: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: `${DEMO_ID_PREFIX}savgoal-2`,
+      name: pick(lang, {
+        en: 'Online Shop Seed Capital',
+        my: 'အွန်လိုင်း Brand စတင်ရန် မတည်ငွေ',
+        ja: 'ハンドメイドブランド開業資金',
+      }),
+      targetAmount: amounts.salary * 2,
+      color: '#3b82f6',
+      notes: pick(lang, {
+        en: 'Packaging, wax, jars & test launch inventory',
+        my: 'Packaging ဘူး၊ ဖယောင်းတိုင်ကုန်ကြမ်းနှင့် စမ်းသပ်မတည်ငွေ',
+        ja: '資材・試作材料・初期在庫のための積立',
+      }),
+      archived: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: `${DEMO_ID_PREFIX}savgoal-3`,
+      name: pick(lang, {
+        en: 'Homecoming & Travel Reserve',
+        my: 'မိသားစုထံပြန် / ခရီးစရိတ် စုငွေ',
+        ja: '帰省・旅行積立',
+      }),
+      targetAmount: amounts.salary,
+      color: '#8b5cf6',
+      archived: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+
+  const savingEntries: SavingEntry[] = [
+    {
+      id: `${DEMO_ID_PREFIX}sav-1`,
+      goalId: `${DEMO_ID_PREFIX}savgoal-1`,
+      type: 'deposit',
+      amount: Math.round(amounts.rent * 0.9),
+      date: `${prevMonth2}-26`,
+      note: pick(lang, {
+        en: 'Monthly baito savings transfer',
+        my: 'အချိန်ပိုင်းအလုပ် လစာမှ ခွဲစုငွေ',
+        ja: 'バイト給料からの先取り貯金',
+      }),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: `${DEMO_ID_PREFIX}sav-2`,
+      goalId: `${DEMO_ID_PREFIX}savgoal-1`,
+      type: 'deposit',
+      amount: Math.round(amounts.rent * 0.7),
+      date: `${prevMonth1}-26`,
+      note: pick(lang, {
+        en: 'Monthly savings transfer',
+        my: 'လစဉ်စုငွေ ထည့်သွင်းမှု',
+        ja: '毎月の積立',
+      }),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: `${DEMO_ID_PREFIX}sav-3`,
+      goalId: `${DEMO_ID_PREFIX}savgoal-1`,
+      type: 'deposit',
+      amount: Math.round(amounts.partTime * 0.45),
+      date: today,
+      note: pick(lang, {
+        en: 'Saved from bento lunch budget',
+        my: 'Bento ချက်စားပြီး ကျန်ငွေ ခွဲစုခြင်း',
+        ja: 'お弁当節約分の貯金',
+      }),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: `${DEMO_ID_PREFIX}sav-4`,
+      goalId: `${DEMO_ID_PREFIX}savgoal-2`,
+      type: 'deposit',
+      amount: amounts.partTime,
+      date: `${prevMonth1}-18`,
+      note: pick(lang, {
+        en: 'Initial seed fund deposit',
+        my: 'ကနဦး မတည်ငွေ ထည့်သွင်းခြင်း',
+        ja: '初期仕入れ用の積立',
+      }),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: `${DEMO_ID_PREFIX}sav-5`,
+      goalId: `${DEMO_ID_PREFIX}savgoal-2`,
+      type: 'deposit',
+      amount: Math.round(amounts.partTime * 0.8),
+      date: yesterday,
+      note: pick(lang, {
+        en: 'Gift set trial profit saved',
+        my: 'Gift Set အစမ်းရောင်းအမြတ် ခွဲစုငွေ',
+        ja: 'テスト販売利益を積立',
+      }),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: `${DEMO_ID_PREFIX}sav-6`,
+      goalId: `${DEMO_ID_PREFIX}savgoal-2`,
+      type: 'withdraw',
+      amount: amounts.skincare,
+      date: today,
+      note: pick(lang, {
+        en: 'Sample jars & thank-you cards print',
+        my: 'ဖန်ခွက်နမူနာနှင့် Thank-you card ပုံနှိပ်ခ',
+        ja: 'サンプル容器・カード印刷費として出金',
+      }),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: `${DEMO_ID_PREFIX}sav-7`,
+      goalId: `${DEMO_ID_PREFIX}savgoal-3`,
+      type: 'deposit',
+      amount: Math.round(amounts.partTime * 0.55),
+      date: `${prevMonth1}-28`,
+      note: pick(lang, {
+        en: 'Autumn extra shift bonus',
+        my: 'အချိန်ပို Shift ဘောနပ်စ် စုငွေ',
+        ja: 'シフト増額分の積立',
+      }),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+
   const journalEntries: JournalEntry[] = [
     {
       id: `${DEMO_ID_PREFIX}journal-1`,
@@ -976,6 +1133,8 @@ export function buildDemoDataset(settings: AppSettings): DemoDataset {
     transactions,
     recurringTransactions,
     budgets,
+    savingsGoals,
+    savingEntries,
     journalEntries,
     goals,
     projects,

@@ -171,6 +171,30 @@ export interface Budget {
   createdAt: string;
 }
 
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  targetAmount?: number;
+  color: string;
+  notes?: string;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SavingEntryType = 'deposit' | 'withdraw';
+
+export interface SavingEntry {
+  id: string;
+  goalId: string;
+  type: SavingEntryType;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface JournalEntry {
   id: string;
   date: string; // YYYY-MM-DD
